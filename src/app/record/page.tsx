@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { LevelMeter, LiveCamera } from "@/components/LiveCamera";
 import { Btn, Card, Icon, Pill, PhraseCard, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { fmtTime, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
@@ -186,6 +187,8 @@ function Review({ demo, onRetake }: { demo?: boolean; onRetake?: () => void }) {
   const stage = useRef<VideoStageHandle>(null);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
+  // Первая сцена экрана обработки — заранее, чтобы кот не появлялся с задержкой.
+  preload("/img/processing/listen.webp", { as: "image" });
 
   if (!recording) {
     return (
@@ -209,7 +212,8 @@ function Review({ demo, onRetake }: { demo?: boolean; onRetake?: () => void }) {
   const next = () => {
     if (quality?.quiet) return;
     if (flow.get().assess.status === "idle") startProcessing();
-    router.push(assessDone ? "/analysis" : "/processing");
+    // Пример тоже проходит экран обработки: там короткий повтор этапов на сохранённых ответах.
+    router.push(assessDone && !demo ? "/analysis" : "/processing");
   };
 
   return (

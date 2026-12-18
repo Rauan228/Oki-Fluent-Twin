@@ -1,0 +1,492 @@
+/* Сцены экрана обработки: кот слушает → разбирает → готовит двойника → готово.
+   Слои лежат стопкой и сменяются кроссфейдом; «жизнь» сцены (дыхание, волны, блики) идёт только у активного слоя. */
+
+.stage {
+  position: relative;
+  aspect-ratio: 1;
+  isolation: isolate;
+  container-type: inline-size;
+}
+
+/* Мягкое свечение за котом — своё у каждой сцены, тоже кроссфейдом. */
+.halo {
+  position: absolute;
+  inset: 6% 4% 0;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  z-index: -1;
+}
+.halo[data-on] {
+  opacity: 1;
+  animation: halo 4.8s ease-in-out infinite;
+}
+.halo[data-scene="listen"] {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.7), rgb(135 224 219 / 0.4) 55%, transparent);
+}
+.halo[data-scene="analyze"] {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.7), rgb(253 228 141 / 0.45) 55%, transparent);
+}
+.halo[data-scene="twin"] {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.72), rgb(234 220 254 / 0.6) 55%, transparent);
+}
+.halo[data-scene="done"] {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.75), rgb(255 190 120 / 0.45) 55%, transparent);
+}
+@keyframes halo {
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+/* Слой сцены. Будущая сцена ждёт справа, прошедшая уходит влево. */
+.layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateX(16px) scale(0.92);
+  transition:
+    opacity 0.55s ease,
+    transform 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  pointer-events: none;
+}
+.layer[data-pos="past"] {
+  transform: translateX(-16px) scale(0.92);
+}
+.layer[data-pos="on"] {
+  opacity: 1;
+  transform: none;
+}
+
+.cat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 10px 18px rgb(20 80 140 / 0.18));
+}
+
+/* ── Живые сцены ─────────────────────────────────────────── */
+
+[data-pos="on"][data-live] .cat {
+  animation: breathe 3.6s ease-in-out infinite;
+}
+[data-pos="on"][data-live][data-scene="listen"] .cat {
+  animation: groove 3.2s ease-in-out infinite;
+}
+[data-pos="on"][data-live][data-scene="analyze"] .cat {
+  animation: peer 4.2s ease-in-out infinite;
+}
+[data-pos="on"][data-scene="done"] .cat {
+  animation: hooray 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.012, 1.022);
+  }
+}
+/* Кот покачивается в такт музыке. */
+@keyframes groove {
+  0%,
+  100% {
+    transform: rotate(-2deg) scale(1, 1);
+  }
+  50% {
+    transform: rotate(2deg) scale(1.01, 1.02);
+  }
+}
+/* Кот вглядывается: тянется к экрану и обратно. */
+@keyframes peer {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  45% {
+    transform: translateX(2.5%) rotate(1.6deg);
+  }
+  60% {
+    transform: translateX(2.5%) rotate(1.6deg);
+  }
+}
+@keyframes hooray {
+  0% {
+    transform: translateY(8%) scale(0.9, 0.85);
+  }
+  55% {
+    transform: translateY(-4%) scale(0.98, 1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Слушаем: дуги звука расходятся от наушников, ноты всплывают. */
+.wave {
+  position: absolute;
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 0.9);
+  border-left-color: transparent;
+  border-bottom-color: transparent;
+  opacity: 0;
+}
+.waveR {
+  left: 82%;
+  top: 40%;
+  transform: rotate(45deg);
+}
+.waveL {
+  left: 0%;
+  top: 46%;
+  transform: rotate(-135deg);
+}
+[data-pos="on"][data-live] .wave {
+  animation: wave 2.4s ease-out infinite;
+}
+@keyframes wave {
+  0% {
+    opacity: 0;
+    scale: 0.5;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.6;
+  }
+}
+
+.note {
+  position: absolute;
+  width: 9%;
+  color: white;
+  opacity: 0;
+  filter: drop-shadow(0 2px 4px rgb(20 80 140 / 0.25));
+}
+[data-pos="on"][data-live] .note {
+  animation: note 3.6s ease-out infinite;
+}
+@keyframes note {
+  0% {
+    opacity: 0;
+    transform: translate(0, 20%) rotate(-10deg) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(30%, -140%) rotate(12deg) scale(1);
+  }
+}
+
+/* Разбираем: блик бежит по линзе, луч сканирует экранчик, всплывают звуки. */
+.lens {
+  position: absolute;
+  left: 19.3%;
+  top: 39%;
+  width: 26.6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.lens::after {
+  content: "";
+  position: absolute;
+  inset: -30% auto -30% -60%;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent);
+  transform: rotate(25deg);
+  opacity: 0;
+}
+[data-pos="on"][data-live] .lens::after {
+  animation: glint 2.8s ease-in-out infinite;
+}
+@keyframes glint {
+  0% {
+    left: -60%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  55% {
+    left: 120%;
+    opacity: 1;
+  }
+  56%,
+  100% {
+    left: 120%;
+    opacity: 0;
+  }
+}
+
+.screen {
+  position: absolute;
+  left: 76.6%;
+  top: 39%;
+  width: 19%;
+  height: 28%;
+  overflow: hidden;
+  border-radius: 10%;
+  transform: rotate(4deg);
+}
+.screen::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6%;
+  background: rgb(94 240 138 / 0.9);
+  box-shadow: 0 0 10px 3px rgb(94 240 138 / 0.7);
+  opacity: 0;
+}
+[data-pos="on"][data-live] .screen::after {
+  animation: sweep 2s ease-in-out infinite alternate;
+}
+@keyframes sweep {
+  0% {
+    top: 4%;
+    opacity: 0.9;
+  }
+  100% {
+    top: 90%;
+    opacity: 0.9;
+  }
+}
+
+.bubble {
+  position: absolute;
+  padding: 0.15em 0.55em;
+  border-radius: 999px;
+  background: var(--color-cream);
+  color: var(--color-orange-deep);
+  font-weight: 900;
+  font-size: clamp(12px, 3.8cqw, 16px);
+  box-shadow: 0 3px 0 #dccbb5;
+  opacity: 0;
+  white-space: nowrap;
+}
+[data-pos="on"][data-live] .bubble {
+  animation: bubble 3.4s ease-in-out infinite;
+}
+@keyframes bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(30%) scale(0.6);
+  }
+  15%,
+  70% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-60%) scale(0.9);
+  }
+}
+
+/* Двойник: блик по зеркалу и мерцающие искры. */
+.mirror {
+  position: absolute;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.mirror::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% -60%;
+  width: 28%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.8), transparent);
+  transform: rotate(20deg);
+  opacity: 0;
+}
+[data-pos="on"][data-live] .mirror::after {
+  animation: glint 3.4s ease-in-out infinite;
+}
+
+.spark {
+  position: absolute;
+  width: 6%;
+  color: #ffd84a;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px rgb(255 240 180 / 0.9));
+}
+[data-pos="on"] .spark {
+  opacity: 0.9;
+}
+[data-pos="on"][data-live] .spark {
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.5) rotate(0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1) rotate(45deg);
+  }
+}
+
+/* Готово: конфетти разлетается один раз. */
+.confetti {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 3.2%;
+  height: 1.6%;
+  border-radius: 2px;
+  opacity: 0;
+}
+[data-pos="on"] .confetti {
+  animation: confetti 1.3s cubic-bezier(0.15, 0.7, 0.4, 1) both;
+}
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1);
+  }
+}
+
+/* ── Шаги ────────────────────────────────────────────────── */
+
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.ring[data-state="active"]::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: rgb(255 106 10 / 0.18);
+  animation: ping 1.6s ease-out infinite;
+}
+@keyframes ping {
+  0% {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tick {
+  animation: tick 0.55s cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+@keyframes tick {
+  0% {
+    transform: scale(0.4);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.tickPath {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: draw 0.35s 0.15s ease-out forwards;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.hint {
+  animation: hint 0.45s ease-out both;
+}
+@keyframes hint {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bar {
+  transition: width 0.9s cubic-bezier(0.25, 0.8, 0.3, 1);
+  background-image: linear-gradient(90deg, var(--color-orange-2), var(--color-orange));
+}
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+.bar[data-done]::after {
+  display: none;
+}
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/* Без анимации: сцены просто сменяются, галочки ставятся без прыжка. */
+@media (prefers-reduced-motion: reduce) {
+  .stage *,
+  .stage *::before,
+  .stage *::after,
+  .ring,
+  .ring::before,
+  .tick,
+  .tickPath,
+  .hint,
+  .spin,
+  .bar,
+  .bar::after,
+  .halo {
+    animation: none !important;
+    transition: none !important;
+  }
+  .layer,
+  .layer[data-pos="past"] {
+    transform: none;
+  }
+  .tickPath {
+    stroke-dashoffset: 0;
+  }
+  .wave,
+  .note,
+  .bubble,
+  .confetti,
+  .ring::before {
+    display: none;
+  }
+}
