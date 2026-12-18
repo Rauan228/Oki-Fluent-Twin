@@ -45,3 +45,4 @@ next-env.d.ts
 # stage 0 spike outputs
 /spike/out/
 /spike/samples/
+/spike/tongue/
