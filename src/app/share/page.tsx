@@ -8,12 +8,11 @@ import { firstSentenceRange } from "@/lib/analysis";
 import { composeClip } from "@/lib/client/clip";
 import { createChallenge } from "@/lib/client/pipeline";
 import { revealFourth } from "@/lib/client/speakingType";
-import { track } from "@/lib/client/track";
 import { getLang, useLang, useT } from "@/lib/client/lang";
 import { flow, useFlow } from "@/lib/client/store";
-import { dict, localizeDna, type Lang } from "@/lib/i18n";
+import { dict, localizeDna } from "@/lib/i18n";
 import { PHRASES } from "@/lib/phrases";
-import { codeLabel, typeTitle } from "@/lib/speakingTypes";
+import { typeTitle } from "@/lib/speakingTypes";
 import { DevDemoExport } from "./DevDemoExport";
 
 export default function SharePage() {
@@ -137,14 +136,7 @@ export default function SharePage() {
         </a>
       )}
 
-      {speakingType && (
-        <>
-          <TypeCard type={speakingType} dna={dna} />
-          <Btn variant="soft" size="md" onClick={() => void shareType(speakingType.code, lang)} icon={<Icon name="share" className="size-6" />}>
-            {t.share.shareType}
-          </Btn>
-        </>
-      )}
+      {speakingType && <TypeCard type={speakingType} dna={dna} />}
 
       <ChallengeBox />
 
@@ -159,19 +151,6 @@ export default function SharePage() {
       {process.env.NODE_ENV === "development" && mode === "live" && <DevDemoExport />}
     </Screen>
   );
-}
-
-async function shareType(code: string, lang: Lang) {
-  const text = dict(lang).share.typeText(typeTitle(code, lang), codeLabel(code));
-  const url = window.location.origin;
-  const canShare = typeof navigator.share === "function";
-  track("type_shared", { code, channel: canShare ? "share" : "copy" });
-  try {
-    if (canShare) await navigator.share({ title: "Oki Fluent Twin", text, url });
-    else await navigator.clipboard.writeText(`${text} ${url}`);
-  } catch {
-    /* закрыли меню */
-  }
 }
 
 function ChallengeBox() {

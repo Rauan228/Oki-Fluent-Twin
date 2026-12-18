@@ -19,14 +19,34 @@ export interface Family {
   /** Цвет плиток букв: фон и текст. */
   tile: string;
   border: string;
+  /** Фон шапки карточки: градиент в цвете семейства. */
+  hero: string;
+  /** Точка «ты здесь» на шкалах. */
+  dot: string;
 }
 
 const FAMILY_STYLE: Record<FamilyKey, Omit<Family, "name" | "about">> = {
-  FA: { img: "/img/landing/hero-cat.webp", bg: "bg-butter", tile: "bg-orange text-white", border: "border-orange" },
-  FM: { img: "/img/landing/clip-before.webp", bg: "bg-teal", tile: "bg-teal text-ink", border: "border-teal" },
-  PA: { img: "/img/cat-headphones.webp", bg: "bg-lilac", tile: "bg-lilac text-lilac-ink", border: "border-lilac" },
-  PM: { img: "/img/landing/voice-original.webp", bg: "bg-teal", tile: "bg-butter text-ink", border: "border-butter" },
+  FA: { img: "/img/types/family-FA.webp", bg: "bg-[#ffd7ad]", tile: "bg-orange text-white", border: "border-orange", hero: "from-[#ffe2bf] via-[#ffc98f] to-[#ffab5e]", dot: "bg-orange" },
+  FM: { img: "/img/types/family-FM.webp", bg: "bg-teal", tile: "bg-teal text-ink", border: "border-teal", hero: "from-[#dcf7f4] via-[#a9ebe5] to-[#73d6cf]", dot: "bg-[#1fa89f]" },
+  PA: { img: "/img/types/family-PA.webp", bg: "bg-lilac", tile: "bg-lilac text-lilac-ink", border: "border-lilac", hero: "from-[#f6efff] via-[#e3d2fd] to-[#c8acf8]", dot: "bg-lilac-ink" },
+  PM: { img: "/img/types/family-PM.webp", bg: "bg-butter", tile: "bg-butter text-ink", border: "border-butter", hero: "from-[#fff7d6] via-[#fde9a3] to-[#f8d468]", dot: "bg-[#c98a00]" },
 };
+
+/** Иллюстрация: полный код — кот-персонаж типа, неполный — кот семейства (public/img/types, spike/out/type-art.mts). */
+export function typeArt(code: string): string {
+  return code.length === 4 && isTypeCode(code) ? `/img/types/${code}.webp` : familyOf(code).img;
+}
+
+export const MYSTERY_ART = "/img/types/mystery.webp";
+
+/**
+ * «Совместим с»: типы, которые дополняют этот по темпу и по губам (как в фразах pairLine — один тянет вперёд,
+ * другой следит за звуками). Неполный код — партнёры на уровне семейств.
+ */
+export function partners(code: string): string[] {
+  const flip: Record<string, string> = { F: "P", P: "F", A: "M", M: "A" };
+  return [0, 1].map((i) => code.slice(0, i) + flip[code[i]] + code.slice(i + 1));
+}
 
 export interface TypeInfo {
   name: string;

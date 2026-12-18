@@ -75,7 +75,7 @@ export function ResultView({ id }: { id: string }) {
               {p.hard && <p className="mt-2 text-[15px] font-bold">{t.result.hardSound(phonemeLabel(p.hard))}</p>}
               {p.type && (
                 <div className="mx-2 mt-2 flex items-center gap-2 rounded-2xl bg-cream px-2 py-1.5 text-left">
-                  <FamilyCat code={p.type} className="size-9 rounded-xl" />
+                  <FamilyCat code={p.type} className="size-12 rounded-2xl" />
                   <span className="min-w-0 text-[13px] font-black leading-tight">
                     {typeTitle(p.type, lang)}
                     <br />
