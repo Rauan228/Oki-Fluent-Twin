@@ -177,10 +177,6 @@ export function MotionLab() {
               ) : (
                 <video ref={recVideo} src="/img/landing/lab-rec.mp4" poster="/img/landing/lab-rec-poster.webp" aria-label={lab.recVideo} muted loop playsInline preload="auto" className="size-full object-cover" />
               )}
-              <span className="absolute left-[75.5%] top-[26.4%] flex -rotate-[4deg] items-center gap-[0.7cqw] rounded-full bg-ink/75 px-[1.2cqw] py-[0.4cqw] text-[max(9px,1.9cqw)] font-extrabold tabular-nums text-white">
-                <span className="ld-rec-dot size-[max(6px,1.3cqw)] rounded-full bg-[#ff4d4d]" />
-                REC <span>00:{String(reduce ? 6 : Math.min(6, Math.floor(recT))).padStart(2, "0")}</span>
-              </span>
               <RecWords t={reduce ? REC_LOOP : recT} all={reduce} />
             </Layer>
 

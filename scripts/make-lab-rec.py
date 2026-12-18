@@ -3,7 +3,8 @@
 
 Иллюстрация public/img/landing/lab-rec.webp → 2.5D-сцена (scripts/cat3d/build_lab.py) с 3D-ртом, губы идут по таймингам
 двойника из демо-набора (scripts/cat3d/timings.json — чистый /w/ трубочкой читается лучше). Голова слегка кивает,
-телефон покачивается. На экране телефона — «фронталка»: тот же кот из того же кадра, зеркально (scripts/cat3d/compose_lab.py).
+телефон покачивается. На экране телефона — «фронталка»: тот же кот из того же кадра, зеркально, и плашка REC с таймером
+(scripts/cat3d/compose_lab.py, rec_badge.mjs); они едут с экраном вместе. Нужен node с playwright-core (PLAYWRIGHT_CORE=путь).
 Петля 6,5 с без шва: на краях покой, все колебания укладываются в петлю целое число раз. Без звука.
 
 Запуск из корня репозитория (нужны blender и ffmpeg в PATH):
@@ -77,7 +78,9 @@ shutil.rmtree(work / "frames", ignore_errors=True)
 shutil.rmtree(work / "composed", ignore_errors=True)
 run(["blender", "-b", blend, "-P", CAT3D / "render_cat.py", "--", work / "lab.json", work / "frames"])
 
-run(["blender", "-b", "--factory-startup", "-P", CAT3D / "compose_lab.py", "--", work / "frames", work / "composed"])
+# Плашки REC (прозрачные PNG размером с экран) — их compose_lab.py проецирует в экран вместе с «фронталкой».
+run(["node", CAT3D / "rec_badge.mjs", work / "badges", 7])
+run(["blender", "-b", "--factory-startup", "-P", CAT3D / "compose_lab.py", "--", work / "frames", work / "composed", work / "badges", FPS])
 
 seq = work / "composed" / "f%04d.png"
 mp4, webm, poster = OUT / "lab-rec.mp4", OUT / "lab-rec.webm", OUT / "lab-rec-poster.webp"

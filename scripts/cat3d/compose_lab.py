@@ -16,6 +16,7 @@ import numpy as np
 
 argv = sys.argv[sys.argv.index("--") + 1 :]
 SRC_DIR, OUT_DIR = argv[0], argv[1]
+BADGE_DIR, FPS = argv[2], float(argv[3])  # плашки REC из rec_badge.mjs
 os.makedirs(OUT_DIR, exist_ok=True)
 shots = json.load(open(os.path.join(SRC_DIR, "screen.json")))
 
@@ -25,13 +26,16 @@ BULGE = 0.10  # «широкий угол»: середина чуть ближ�
 FACE = (0.5, 0.46)  # центр вздутия в кадре фронталки
 
 
-def load(path):
+def load(path, alpha=False):
     img = bpy.data.images.load(path)
+    if alpha:
+        img.alpha_mode = "STRAIGHT"
     w, h = img.size
     buf = np.empty(w * h * 4, np.float32)
     img.pixels.foreach_get(buf)
     bpy.data.images.remove(img)
-    return buf.reshape(h, w, 4)[::-1, :, :3].copy()
+    out = buf.reshape(h, w, 4)[::-1].copy()
+    return out if alpha else out[:, :, :3].copy()
 
 
 def save(path, rgb):
@@ -95,10 +99,22 @@ def coverage(poly, xs, ys, ss=4):
     return acc / (ss * ss)
 
 
+badges = {}
+
+
+def badge(n):
+    """Плашка REC для кадра n: секунда петли и мигающая точка (период 1 с)."""
+    t = n / FPS
+    key = (int(t), 1 if t % 1 < 0.5 else 0)
+    if key not in badges:
+        badges[key] = load(os.path.join(BADGE_DIR, f"rec_{key[0]}_{key[1]}.png"), alpha=True)
+    return badges[key]
+
+
 names = sorted(f for f in os.listdir(SRC_DIR) if f.endswith(".png"))
 assert len(names) == len(shots), (len(names), len(shots))
 x0, y0, x1, y1 = CROP
-for name, shot in zip(names, shots):
+for n, (name, shot) in enumerate(zip(names, shots)):
     frame = load(os.path.join(SRC_DIR, name))
     H, W = frame.shape[:2]
     # Кадр фронталки: строки выше картинки — фон (верхняя строка кадра), затем зеркало и мягкость камеры.
@@ -123,6 +139,20 @@ for name, shot in zip(names, shots):
     content *= (1 - 0.16 * np.clip(r2 * 2.2, 0, 1))[..., None]  # виньетка
     sheen = np.clip(1 - np.abs((u + v) - 0.55) / 0.18, 0, 1) * 0.07  # блик стекла по диагонали
     content = content + (1 - content) * sheen[..., None]
+
+    # Плашка REC лежит на экране: те же углы, поэтому качается и наклоняется вместе с телефоном. 3×3 подвыборки — гладкий край.
+    tex = badge(n)
+    th, tw = tex.shape[:2]
+    acc = np.zeros(xs.shape + (4,), np.float32)
+    for oy in (0.17, 0.5, 0.83):
+        for ox in (0.17, 0.5, 0.83):
+            qq = Hm @ np.stack([xs.ravel() + ox, ys.ravel() + oy, np.ones(xs.size)])
+            uu, vv = (qq[0] / qq[2]).reshape(xs.shape), (qq[1] / qq[2]).reshape(xs.shape)
+            inb = ((uu >= 0) & (uu < 1) & (vv >= 0) & (vv < 1))[..., None]
+            s4 = bilinear(tex, uu * tw - 0.5, vv * th - 0.5) * inb
+            acc += np.concatenate([s4[..., :3] * s4[..., 3:], s4[..., 3:]], -1)
+    acc /= 9
+    content = content * (1 - acc[..., 3:]) + acc[..., :3]
 
     region = frame[by0:by1, bx0:bx1]
     frame[by0:by1, bx0:bx1] = region * (1 - mask[..., None]) + content * mask[..., None]
