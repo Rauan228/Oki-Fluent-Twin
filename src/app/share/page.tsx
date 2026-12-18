@@ -22,6 +22,7 @@ export default function SharePage() {
   const recording = useFlow((s) => s.recording);
   const clip = useFlow((s) => s.clip);
   const twin = useFlow((s) => s.twin);
+  const twinVideo = useFlow((s) => (s.video.status === "ready" ? s.video.url : undefined));
   const speakingType = useFlow((s) => s.speakingType);
   const dna = useFlow((s) => s.dna.data);
   const [progress, setProgress] = useState(0);
@@ -94,8 +95,9 @@ export default function SharePage() {
             <video src={clip.url} controls playsInline poster={clip.poster} className="absolute inset-0 size-full object-cover" />
           ) : (
             <>
-              <img src="/img/tile-you.webp" alt="" className="absolute inset-x-0 top-0 h-1/2 w-full object-cover" />
-              <img src="/img/tile-twin.webp" alt="" className="absolute inset-x-0 bottom-0 h-1/2 w-full object-cover" />
+              {/* Пока ролик собирается — кадры своей же записи, а не картинки-заглушки с котом. */}
+              <video src={`${recording.url}#t=0.1`} muted playsInline preload="metadata" className={`absolute inset-x-0 top-0 h-1/2 w-full object-cover ${mode !== "demo" ? "-scale-x-100" : ""}`} />
+              <video src={`${twinVideo ?? recording.url}#t=0.1`} muted playsInline preload="metadata" className={`absolute inset-x-0 bottom-0 h-1/2 w-full object-cover ${mode !== "demo" ? "-scale-x-100" : ""}`} />
               <Pill className="absolute left-3 top-3">До</Pill>
               <Pill className="absolute left-3 top-[calc(50%+12px)]">После</Pill>
               <div className="absolute inset-0 grid place-items-center bg-ink/30">
