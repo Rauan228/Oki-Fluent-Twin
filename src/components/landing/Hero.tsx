@@ -1,0 +1,144 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, type CSSProperties } from "react";
+import { Btn, Icon } from "@/components/ui";
+import { scrollToId, useReducedMotion, useReveal } from "./motion";
+
+const NAV = [
+  ["how", "Как работает"],
+  ["voice", "До и после"],
+  ["challenge", "Челлендж"],
+] as const;
+
+// Край кремовой волны внизу 01-hero.png (координаты кадра).
+const WAVE = "M0 893 C120 866 230 868 330 884 S520 916 640 916 S900 884 1060 866 S1300 848 1420 860 S1600 884 1672 902 V941 H0 Z";
+
+// Координаты слоёв — в процентах кадра 1672×941 (01-hero.png), чтобы кот, блик и «Wow!» совпадали с фоном.
+export function Hero({ onStart }: { onStart: () => void }) {
+  const root = useRef<HTMLElement>(null);
+  const [stage, shown] = useReveal<HTMLDivElement>(0.25);
+  const reduce = useReducedMotion();
+
+  // Лёгкий параллакс: облака быстрее, небо с лужайкой медленнее. Одна CSS-переменная, только пока экран в окне.
+  useEffect(() => {
+    const el = root.current;
+    if (!el || reduce) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (y < el.offsetHeight * 1.3) el.style.setProperty("--sy", String(Math.round(y)));
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+      el.style.removeProperty("--sy");
+    };
+  }, [reduce]);
+
+  return (
+    <section ref={root} className="relative overflow-hidden bg-[linear-gradient(180deg,#1896f4_0%,#26a2f8_45%,#5ec4fd_100%)] lg:aspect-[1672/941]">
+      {/* Навигация по сценам. */}
+      <nav className="absolute inset-x-0 top-0 z-30 px-4 pt-[max(14px,env(safe-area-inset-top))] lg:px-[3.9%] lg:pt-[1.1%]" aria-label="Разделы">
+        <div className="card mx-auto flex h-[56px] max-w-[440px] items-center justify-between rounded-full px-5 md:max-w-none lg:h-[clamp(56px,4.6vw,84px)] lg:rounded-[clamp(24px,2vw,36px)] lg:px-[2.2vw]">
+          <Link href="/" className="text-[22px] font-black tracking-tight lg:text-[clamp(22px,1.95vw,34px)]">
+            <span className="text-orange-deep">Oki</span> <span className="text-ink">Fluent Twin</span>
+          </Link>
+          <div className="hidden items-center gap-[clamp(20px,4vw,72px)] md:flex">
+            {NAV.map(([id, label]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToId(id, reduce);
+                }}
+                className="text-[16px] font-extrabold text-ink transition-colors hover:text-orange-deep lg:text-[clamp(16px,1.3vw,22px)]"
+              >
+                {label}
+              </a>
+            ))}
+          </div>
+        </div>
+      </nav>
+
+      {/* Облака поверх неба — двигаются быстрее фона. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-[5]">
+        <span className="ld-par-fast absolute left-[-3%] top-[16%] block w-[22%] max-w-[120px] lg:left-[36%] lg:top-[13%] lg:w-[6.5%]">
+          <img src="/img/cloud.webp" alt="" className="floaty w-full opacity-90" />
+        </span>
+        <span className="ld-par-fast absolute right-[-4%] top-[34%] block w-[18%] max-w-[100px] lg:left-[3%] lg:right-auto lg:top-[70%] lg:w-[5%]">
+          <img src="/img/cloud.webp" alt="" className="floaty w-full -scale-x-100 opacity-80 [animation-delay:1.4s]" />
+        </span>
+      </div>
+
+      {/* Заголовок, текст и обе кнопки — первыми, на телефоне над иллюстрацией. */}
+      <div className="relative z-20 mx-auto max-w-[440px] px-4 pt-[104px] text-center sm:max-w-[560px] lg:absolute lg:left-[4.4%] lg:top-[17%] lg:mx-0 lg:w-[45%] lg:max-w-none lg:p-0 lg:text-left">
+        <h1 className="title-shadow font-black leading-[0.98] text-white" lang="en">
+          <span className="block text-[48px] tracking-tight sm:text-[64px] lg:text-[5.75vw]">Hear yourself</span>
+          <span className="block pr-2 text-[68px] italic tracking-tight text-butter sm:text-[88px] lg:text-[7.7vw]">fluent.</span>
+        </h1>
+        <p className="mx-auto mt-3 max-w-[360px] text-[18px] font-extrabold leading-snug text-cream sm:max-w-[440px] lg:mx-0 lg:mt-[1.6vw] lg:max-w-[34vw] lg:text-[clamp(17px,1.75vw,32px)]">
+          Запиши 15 секунд на английском и услышь свой голос с более чётким произношением.
+        </p>
+        <div className="mt-6 flex flex-col gap-4 lg:mt-[2.6vw] lg:flex-row lg:gap-[1.2vw]">
+          <Btn onClick={onStart} icon={<Icon name="mic" className="size-7 lg:size-[1.9vw]" />} className="lg:h-[clamp(56px,4.4vw,80px)] lg:w-auto lg:px-[2vw] lg:text-[clamp(17px,1.45vw,26px)]">
+            Записать 15 секунд
+          </Btn>
+          <Link
+            href="/demo"
+            className="btn-soft flex h-[56px] items-center justify-center gap-3 rounded-full px-6 text-[19px] font-extrabold lg:h-[clamp(56px,4.4vw,80px)] lg:px-[2vw] lg:text-[clamp(17px,1.45vw,26px)]"
+          >
+            <Icon name="play" className="size-6 text-orange lg:size-[1.6vw]" />
+            Смотреть пример
+          </Link>
+        </div>
+      </div>
+
+      {/* Сцена: фон без текста, отдельный кот, маска стекла для блика и живой пузырь. На телефоне — правая часть кадра. */}
+      <div className="relative z-10 mt-6 aspect-[972/841] overflow-hidden [mask-image:linear-gradient(180deg,transparent,#000_14%)] lg:absolute lg:inset-0 lg:mt-0 lg:aspect-auto lg:[mask-image:none]">
+        <div
+          ref={stage}
+          role="img"
+          aria-label="Кот Oki заглядывает в зеркало, а отражение отвечает ему «Wow!»"
+          className={`ld-scene ld-par-slow absolute left-[-72.02%] top-[-11.89%] w-[172.02%] [container-type:inline-size] lg:left-0 lg:top-0 lg:w-full ${shown ? "is-in" : ""}`}
+        >
+          <img src="/img/landing/hero-bg.webp" alt="" width={1672} height={941} className="block aspect-[1672/941] w-full" fetchPriority="high" />
+          <img src="/img/landing/hero-cat.webp" alt="" width={416} height={601} className="ld-lean absolute left-[43.24%] top-[24.02%] w-[24.88%]" />
+          <div aria-hidden className="ld-glint absolute left-[69.74%] top-[16.47%] h-[63.23%] w-[20.75%] overflow-hidden" />
+          <div aria-hidden className="ld-bubble absolute left-[67.45%] top-[25.9%] w-[10.6%]">
+            <svg viewBox="0 0 176 150" className="block w-full overflow-visible drop-shadow-[0_0.25cqw_0_rgb(200_67_0/0.25)]">
+              <path d="M100 104 L124 146 L134 98 Z" fill="#fdf5ea" stroke="#f47a14" strokeWidth="6" strokeLinejoin="round" />
+              <ellipse cx="88" cy="62" rx="83" ry="57" fill="#fdf5ea" stroke="#f47a14" strokeWidth="6" />
+              <path d="M104 100 L123 138 L129 96 Z" fill="#fdf5ea" />
+            </svg>
+            <span lang="en" className="absolute inset-x-0 top-[17%] -rotate-6 text-center text-[2.45cqw] font-black leading-none text-ink">
+              Wow!
+            </span>
+          </div>
+          <svg aria-hidden viewBox="0 0 120 130" className="absolute left-[90.4%] top-[12.6%] w-[7%] overflow-visible">
+            {[
+              ["M44 14 L30 50", "2.05s"],
+              ["M104 34 L64 58", "2.15s"],
+              ["M108 92 L66 96", "2.25s"],
+            ].map(([d, delay]) => (
+              <path key={d} d={d} className="ld-spark origin-center [transform-box:fill-box]" style={{ "--d": delay } as CSSProperties} stroke="#fde27a" strokeWidth="15" strokeLinecap="round" fill="none" />
+            ))}
+          </svg>
+        </div>
+        {/* Волна не двигается: при прокрутке лужайка уезжает под неё, шва со следующей секцией нет. */}
+        <svg aria-hidden viewBox="0 0 1672 941" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 hidden size-full lg:block">
+          <path d={WAVE} fill="#fdf2e1" />
+        </svg>
+        <svg aria-hidden viewBox="700 100 972 841" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full lg:hidden">
+          <path d={WAVE} fill="#fdf2e1" />
+        </svg>
+      </div>
+    </section>
+  );
+}
