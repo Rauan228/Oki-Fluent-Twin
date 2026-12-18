@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { TypeQuiz } from "@/components/type/TypeQuiz";
 import { Btn, Card, CircleCheck, Screen } from "@/components/ui";
 import { flow, useFlow } from "@/lib/client/store";
 
@@ -54,6 +55,7 @@ export default function ProcessingPage() {
           <div className="h-full rounded-full bg-orange transition-[width] duration-700" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </Card>
+      {assess.status !== "error" && <TypeQuiz where="processing" />}
       {assess.status === "error" && (
         <Card className="bg-butter px-5 py-4 text-[16px] font-bold">
           {assess.error === "no-speech" ? "Не расслышали речь. Перезапиши фразу чуть громче." : "Не получилось разобрать запись. Попробуй ещё раз."}

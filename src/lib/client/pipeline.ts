@@ -2,6 +2,8 @@
 
 import { buildFindings } from "../analysis";
 import type { AccentDna, Assessment, Integrations, TwinLang, TwinVoice } from "../types";
+import { SPEAKING_TYPE_ON } from "../speakingTypes";
+import { recomputeType } from "./speakingType";
 import { flow } from "./store";
 
 // Конвейер после записи: оценка → разбор губ → Accent DNA; параллельно голос двойника → видео-двойник.
@@ -54,6 +56,7 @@ async function runAssess() {
     const rec = flow.get().recording;
     const findings = buildFindings(data, rec?.frames ?? [], rec?.avOffset);
     flow.set({ assess: { status: "done", data }, findings });
+    recomputeType();
     void runDna(data);
   } catch (e) {
     flow.set({ assess: { status: "error", error: e instanceof Error ? e.message : "error" } });
@@ -204,6 +207,7 @@ export async function createChallenge(name: string, preview?: string): Promise<s
     hardPhoneme: main?.phoneme ?? "",
     accentDna: s.dna.data,
     preview,
+    speakingType: SPEAKING_TYPE_ON ? s.speakingType?.code : undefined,
   });
   return `${window.location.origin}/c/${id}`;
 }

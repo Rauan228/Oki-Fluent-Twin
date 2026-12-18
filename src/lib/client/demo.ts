@@ -3,6 +3,7 @@
 import { buildFindings } from "../analysis";
 import type { AccentDna, Assessment, LipFrame, PhraseId, WordResult } from "../types";
 import { DEMO_BASE } from "./pipeline";
+import { recomputeType } from "./speakingType";
 import { flow, type CoachAttempt } from "./store";
 
 // «Посмотреть на примере» (ТЗ §4.3): тот же маршрут на сохранённой записи и сохранённых ответах API.
@@ -48,4 +49,5 @@ export async function startDemo(): Promise<void> {
     demoNote: m.synthetic,
     demoLangs: m.langs ?? [],
   });
+  recomputeType();
 }

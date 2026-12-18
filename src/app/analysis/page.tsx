@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { TypeCard } from "@/components/type/TypeCard";
+import { TypeQuiz, useQuizPending } from "@/components/type/TypeQuiz";
 import { Btn, Card, Icon, MockBadge, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { PlayButton, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
 import { useFlow } from "@/lib/client/store";
@@ -23,6 +25,8 @@ export default function AnalysisPage() {
   const dna = useFlow((s) => s.dna);
   const twin = useFlow((s) => s.twin);
   const challenge = useFlow((s) => s.challenge);
+  const speakingType = useFlow((s) => s.speakingType);
+  const quizPending = useQuizPending();
   const stage = useRef<VideoStageHandle>(null);
   const [playing, setPlaying] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -130,6 +134,9 @@ export default function AnalysisPage() {
         )}
         <p className="mt-1 text-[13px] font-semibold text-ink-soft">Развлекательная оценка</p>
       </div>
+
+      {/* Speaking Type: опрос занимает паузу, пока готовится голос двойника, потом — карточка типа. */}
+      {quizPending ? <TypeQuiz where="analysis" /> : speakingType && <TypeCard type={speakingType} dna={dna.data} />}
 
       <div className="mt-2 flex flex-col gap-3">
         {twin.status === "done" ? (

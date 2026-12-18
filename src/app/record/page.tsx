@@ -7,7 +7,7 @@ import { Btn, Card, Icon, Pill, PhraseCard, Screen, Spinner, DemoBadge } from "@
 import { fmtTime, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
 import { currentStream, pickVideoMime, type Detection } from "@/lib/client/camera";
 import { startProcessing } from "@/lib/client/pipeline";
-import { flow, useFlow } from "@/lib/client/store";
+import { flow, initialSignals, useFlow } from "@/lib/client/store";
 import { estimateAvOffset } from "@/lib/avsync";
 import { toWavs } from "@/lib/wav";
 import type { LipFrame } from "@/lib/types";
@@ -35,7 +35,8 @@ export default function RecordPage() {
     return (
       <Review
         onRetake={() => {
-          flow.resetResults();
+          // Перезаписи — сигнал оси «Старт» Speaking Type.
+          flow.resetResults({ typeSignals: { ...initialSignals(), retakes: flow.get().typeSignals.retakes + 1 } });
           setTake((n) => n + 1);
           setPhase("countdown");
         }}
@@ -119,6 +120,7 @@ function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phas
         wav16,
         wav24,
         quality: { quiet: lvl < 0.01, noFace: faceRatio < 0.3 },
+        typeSignals: { ...flow.get().typeSignals, level: lvl },
       });
       // Подходящую запись начинаем обрабатывать сразу, пока человек смотрит превью.
       if (lvl >= 0.01) startProcessing();
