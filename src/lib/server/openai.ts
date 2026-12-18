@@ -2,7 +2,7 @@ import "server-only";
 import { phonemeSpans } from "../phonemeTiming";
 import { normWord, TARGET_PHONEMES, wordPhonemes } from "../phrases";
 import type { AccentDna, Assessment, WordResult } from "../types";
-import { ACCENT_SCHEMA, ACCENT_SYSTEM, normalizeDna, type AccentInput } from "./accent";
+import { ACCENT_SCHEMA, accentSystem, normalizeDna, type AccentInput } from "./accent";
 import { env } from "./env";
 
 // OpenAI: модель слушает запись и оценивает звуки, whisper-1 даёт тайминги слов,
@@ -290,7 +290,7 @@ same_speaker — how likely the candidate has the same voice identity and timbre
 export async function openaiAccentDna(input: AccentInput): Promise<AccentDna> {
   const parsed = await responsesJson<AccentDna>(
     env.textModel,
-    [{ type: "input_text", text: `${ACCENT_SYSTEM}\n\nДанные:\n${JSON.stringify(input)}` }],
+    [{ type: "input_text", text: `${accentSystem(input.lang)}\n\nДанные:\n${JSON.stringify({ errors: input.errors, overall: input.overall })}` }],
     "accent_dna",
     ACCENT_SCHEMA,
   );

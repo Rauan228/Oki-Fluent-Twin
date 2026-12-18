@@ -1,4 +1,5 @@
 import "server-only";
+import { dict } from "../i18n";
 import { PHRASES, wordPhonemes } from "../phrases";
 import type { AccentDna, Assessment, PhraseId, WordResult } from "../types";
 import type { AccentInput } from "./accent";
@@ -39,13 +40,15 @@ export function mockAssessment(phraseId: PhraseId, duration: number, seed = "", 
 
 export function mockAccentDna(input: AccentInput): AccentDna {
   const enemy = input.errors[0]?.expected ?? "w";
+  const t = dict(input.lang).dna;
   return {
     regions: [
-      { name: "Казахстан", pct: 60 },
-      { name: "Россия", pct: 40 },
+      { name: t.kazakhstan, pct: 60 },
+      { name: t.russia, pct: 40 },
     ],
     enemy: `/${enemy}/`,
-    joke: enemy === "w" ? "Губы любят /v/." : enemy === "θ" || enemy === "ð" ? "Язык прячется за зубами." : "Почти носитель!",
+    joke: enemy === "w" ? t.jokeW : enemy === "θ" || enemy === "ð" ? t.jokeTh : t.jokeOk,
     mock: true,
+    lang: input.lang,
   };
 }

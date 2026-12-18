@@ -1,5 +1,6 @@
 import type { AccentInput } from "@/lib/server/accent";
 import { claudeAccentDna } from "@/lib/server/claude";
+import { isLang } from "@/lib/i18n";
 import { integrations } from "@/lib/server/env";
 import { jsonError } from "@/lib/server/http";
 import { mockAccentDna } from "@/lib/server/mock";
@@ -24,11 +25,14 @@ export async function POST(req: Request) {
       fluency: Number(body.overall.fluency) || 0,
       completeness: Number(body.overall.completeness) || 0,
     },
+    // Язык интерфейса: на нём модель пишет регионы и шутку. Старый клиент без поля — русский.
+    lang: isLang(body.lang) ? body.lang : "ru",
   };
   const provider = integrations().dna;
   if (!provider) return Response.json(mockAccentDna(input));
   try {
-    return Response.json(provider === "claude" ? await claudeAccentDna(input) : await openaiAccentDna(input));
+    const dna = provider === "claude" ? await claudeAccentDna(input) : await openaiAccentDna(input);
+    return Response.json({ ...dna, lang: input.lang });
   } catch (e) {
     console.error("accent-dna", e);
     return Response.json(mockAccentDna(input));

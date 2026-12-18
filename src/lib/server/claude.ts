@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { AccentDna } from "../types";
-import { ACCENT_SCHEMA, ACCENT_SYSTEM, normalizeDna, type AccentInput } from "./accent";
+import { ACCENT_SCHEMA, accentSystem, normalizeDna, type AccentInput } from "./accent";
 
 // Accent DNA через Claude — если задан ANTHROPIC_API_KEY.
 export async function claudeAccentDna(input: AccentInput): Promise<AccentDna> {
@@ -12,9 +12,9 @@ export async function claudeAccentDna(input: AccentInput): Promise<AccentDna> {
       max_tokens: 2000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: ACCENT_SYSTEM,
+      system: accentSystem(input.lang),
       output_config: { effort: "low", format: { type: "json_schema", schema: ACCENT_SCHEMA } },
-      messages: [{ role: "user", content: JSON.stringify(input) }],
+      messages: [{ role: "user", content: JSON.stringify({ errors: input.errors, overall: input.overall }) }],
     },
     { timeout: 20_000 },
   );
