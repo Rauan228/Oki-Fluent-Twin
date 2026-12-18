@@ -6,8 +6,8 @@ export const env = {
   openaiKey: process.env.OPENAI_API_KEY,
   // Слушает запись и оценивает звуки (ТЗ §9.1); этап 0 показал, что отличает /w/ от /v/.
   assessModel: process.env.OPENAI_ASSESS_MODEL || "gpt-6.3-astra",
-  // low: ответ быстрее и дешевле.
-  assessEffort: (process.env.OPENAI_ASSESS_EFFORT || "low") as "low" | "medium" | "high",
+  // medium: на low модель оценивает «по общему впечатлению» и пропускает ошибки (сверка с лингвистами).
+  assessEffort: (process.env.OPENAI_ASSESS_EFFORT || "medium") as "low" | "medium" | "high",
   // Текстовая карточка Accent DNA — дешёвая модель.
   textModel: process.env.OPENAI_TEXT_MODEL || "gpt-5.4-mini",
   wavespeedKey: process.env.WAVESPEED_API_KEY,

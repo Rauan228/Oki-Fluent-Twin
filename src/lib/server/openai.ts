@@ -159,12 +159,12 @@ const ASSESS_SCHEMA = {
 // Сверка с транскрипциями лингвистов (Speech Accent Archive): подсказка про типичные ошибки русско- и казахоязычных
 // толкала модель к стереотипу, а низкий уровень рассуждения — к оценке «по общему впечатлению».
 function assessPrompt(reference: string, targets: string[]) {
-  const list = targets.map((t) => `/${t}/`).join(" and ");
-  return `You are a strict English pronunciation examiner (General American reference).
+  const list = targets.map((t) => `/${t}/`).join(", ");
+  return `You are a phonetician checking English pronunciation against General American.
 The speaker was asked to read exactly: "${reference}"
-Listen to the audio. For EVERY word of the reference, in order, give an accuracy score 0-100 (100 = native-like, below 60 = clearly wrong).
-For each occurrence of the target sounds ${list} inside that word, return {ipa, score 0-100, heard}, where "heard" is the IPA sound you actually heard: the same symbol if it was correct, e.g. "v" when /w/ came out as /v/, "s" when /θ/ came out as /s/, "" if omitted.
-Judge only what you hear. Russian and Kazakh speakers often replace /w/ with /v/ or /u/ and /θ ð/ with /s z t d/, but a correct sound must get a high score.
+Listen carefully to EACH occurrence separately — the same speaker may get a sound right in one word and wrong in another. Do not infer from the speaker's overall accent or fluency.
+For EVERY word of the reference, in order, give an accuracy score 0-100 (100 = native-like, below 60 = clearly wrong).
+For each occurrence of ${list} inside that word, return {ipa, score 0-100, heard}, where "heard" is the IPA sound actually produced: the same symbol if correct; e.g. "d" for /ð/ said as [d], "f" for final /v/ devoiced to [f], "v" for /w/ said as [v], "" if omitted.
 If a word was skipped, score it 0. Also give fluency and completeness 0-100.`;
 }
 
