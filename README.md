@@ -77,20 +77,26 @@ npm run dev                   # камера работает только на 
    └──────► VPS nginx ─► next start :3130 ─► OpenAI, WaveSpeed
 ```
 
-**VPS** (Ubuntu, Node 22, pm2, nginx, certbot), каталог `/opt/oki-fluent-twin`:
+**VPS** (Ubuntu, Node 22, pm2, nginx, certbot), репозиторий в `/opt/oki-fluent-twin`:
 
 1. `git clone https://github.com/Rauan228/Oki-Fluent-Twin /opt/oki-fluent-twin`, рядом положить `.env.local` по образцу `.env.example`.
-2. `bash deploy/deploy.sh` — `npm ci`, сборка, запуск через pm2 (`deploy/ecosystem.config.cjs`, порт 3130 только на localhost).
-3. `deploy/nginx.conf` → `/etc/nginx/sites-enabled/oki-fluent-twin`, `nginx -t && systemctl reload nginx`, затем `certbot --nginx -d oki.178.88.115.213.sslip.io`.
-4. Обновление: `bash deploy/deploy.sh`.
+2. Один раз: `certbot --nginx -d oki.178.88.115.213.sslip.io`, затем `bash deploy/install.sh` — конфиг nginx (`deploy/nginx/`), мониторинг по cron.
+3. Релиз: `bash deploy/deploy.sh`. Каждый коммит собирается в отдельной папке `/opt/oki-fluent-twin-releases/<время>-<sha>`, пока сервер работает на старом релизе. Затем ссылка `/opt/oki-fluent-twin-current` переключается, pm2 перезапускает процесс (~0,5 с) и проверяет `/api/health` с нужной версией. Не ответил — автоматический откат. Хранятся 3 релиза; откат вручную — `bash deploy/deploy.sh --rollback`.
 
 Без Vercel VPS отдаёт всё приложение сам: `https://oki.178.88.115.213.sslip.io`.
 
-**Vercel:** импортировать репозиторий, задать одну переменную `NEXT_PUBLIC_API_URL=https://oki.178.88.115.213.sslip.io` (без слеша в конце), задеплоить. Ключи на Vercel не нужны. CORS в `deploy/nginx.conf` пропускает `https://oki-fluent-twin*.vercel.app`; для своего домена добавить строку в `map`.
+**Vercel:** импортировать репозиторий, задать одну переменную `NEXT_PUBLIC_API_URL=https://oki.178.88.115.213.sslip.io` (без слеша в конце), задеплоить; дальше Vercel пересобирается сам на каждый пуш в `main`. Ключи на Vercel не нужны. CORS в `deploy/nginx/oki-fluent-twin.conf` пропускает `https://oki-fluent-twin*.vercel.app`; для своего домена добавить строку в `map`.
 
-Лимиты считаются в памяти процесса — на одном VPS они общие для всех запросов, KV не нужен. Ссылки-вызовы подписаны `SESSION_SECRET` на VPS; страница `/c/[id]` на Vercel проверяет их через API.
+**Защита и мониторинг:**
+- Лимиты приложения (в час на IP и в день на сервис) считаются в памяти процесса — на одном VPS они общие, KV не нужен. Поверх них nginx ограничивает всплески: двойник 4 запроса в минуту с IP, платные вызовы 20, остальное API 120; запросы сканеров с заголовком `Next-Action` отсекаются (server actions в приложении нет).
+- `deploy/monitor.py` раз в 5 минут: `/api/health` и фронт, 5xx в `/var/log/nginx/oki.access.log`, расход OpenAI по строкам `[cost]` в логе pm2 (ключ проекта не видит usage API, поэтому сервер пишет стоимость каждого вызова сам), баланс WaveSpeed раз в час, утренний отчёт за вчера. Тревоги — в Telegram, если в `/opt/oki-fluent-twin/.env.monitor` заданы `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`; иначе в `/var/log/oki-monitor.log`. Пороги: `OKI_DAILY_USD_ALERT` (по умолчанию 3 $), `OKI_WAVESPEED_LOW` (3 $).
+- «Нет речи» отвечает 422, а не 5xx, чтобы 5xx значили поломку.
 
-Приватность (ТЗ §7): задачи WaveSpeed (сгенерированный голос) удаляются у провайдера сразу после скачивания. Загруженный образец голоса API удалить не позволяет — WaveSpeed стирает загрузки сам через 7 дней, поэтому экран согласия обещает «максимум через 7 дней», а не 24 часа, как в ТЗ.
+Ссылки-вызовы подписаны `SESSION_SECRET` на VPS; страница `/c/[id]` на Vercel проверяет их через API.
+
+**CI:** `.github/workflows/ci.yml` на каждый пуш — `tsc`, `eslint`, модульные тесты (`npm test`, vitest: тайминг звуков, подписи токенов и ссылок-вызовов, регрессия разбора губ в демо) и продовая сборка без ключей.
+
+Приватность (ТЗ §7, страница `/privacy`, ссылка с экрана согласия): задачи WaveSpeed (сгенерированный голос) удаляются у провайдера сразу после скачивания. Загруженный образец голоса API удалить не позволяет — WaveSpeed стирает загрузки сам через 7 дней, поэтому экран согласия обещает «максимум через 7 дней», а не 24 часа, как в ТЗ.
 
 ## Что работает и что замокано
 
