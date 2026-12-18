@@ -1,17 +1,23 @@
 {
-  "name": "scaffold",
+  "name": "oki-fluent-twin",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "spike:twin": "node --env-file=.env.local scripts/spike-twin.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@mediapipe/tasks-vision": "^1.4.0",
+    "@upstash/redis": "^1.41.1",
+    "@vercel/blob": "^2.9.0",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
