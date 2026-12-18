@@ -1,0 +1,157 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Btn, Card, Icon, MockBadge, Screen, Spinner, DemoBadge } from "@/components/ui";
+import { PlayButton, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
+import { useFlow } from "@/lib/client/store";
+import { phonemeLabel, wordTone } from "@/lib/analysis";
+import type { Finding } from "@/lib/types";
+
+const TONE = {
+  good: "bg-good-bg text-good",
+  mid: "bg-mid-bg text-mid",
+  bad: "bg-bad-bg text-bad",
+};
+
+export default function AnalysisPage() {
+  const router = useRouter();
+  const mode = useFlow((s) => s.mode);
+  const recording = useFlow((s) => s.recording);
+  const assess = useFlow((s) => s.assess);
+  const findings = useFlow((s) => s.findings);
+  const dna = useFlow((s) => s.dna);
+  const twin = useFlow((s) => s.twin);
+  const challenge = useFlow((s) => s.challenge);
+  const stage = useRef<VideoStageHandle>(null);
+  const [playing, setPlaying] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [t, setT] = useState(0);
+
+  useEffect(() => {
+    if (!recording) router.replace("/");
+    else if (assess.status !== "done") router.replace("/processing");
+  }, [recording, assess.status, router]);
+
+  if (!recording || !assess.data) return null;
+  const words = assess.data.words;
+  const errors = findings.filter((f) => f.soundScore < 60).map((f) => [f.start, f.end] as [number, number]);
+
+  const play = (from?: number) => {
+    const v = stage.current?.video;
+    if (!v) return;
+    if (from !== undefined) v.currentTime = Math.max(0, from);
+    if (v.paused || from !== undefined) void v.play().then(() => setPlaying(true));
+    else {
+      v.pause();
+      setPlaying(false);
+    }
+  };
+  const focus = (f: Finding) => {
+    setSlow(true);
+    play(words[f.wordIndex].start - 0.15);
+  };
+
+  return (
+    <Screen back="/record" title="Разбор произношения" badge={mode === "demo" ? <DemoBadge /> : assess.data.mock ? <MockBadge>нет ключа оценщика, оценки примерные</MockBadge> : undefined}>
+      <div className="media-frame">
+        <VideoStage
+          ref={stage}
+          src={recording.url}
+          poster={recording.poster}
+          frames={recording.frames}
+          errors={errors}
+          slowOnErrors
+          forceSlow={slow}
+          mirror={mode !== "demo"}
+          className="aspect-[4/3.2]"
+          onTime={setT}
+          onEnded={() => setPlaying(false)}
+        >
+          <PlayButton playing={playing} onClick={() => play()} className="absolute bottom-3 left-3 !size-16" />
+          <button
+            onClick={() => setSlow((v) => !v)}
+            className={`absolute bottom-4 right-3 rounded-full px-4 py-2 text-[18px] font-extrabold shadow-[0_4px_0_#dccbb5] ${slow ? "bg-orange text-white" : "bg-cream text-ink"}`}
+          >
+            0.5×
+          </button>
+        </VideoStage>
+        <p lang="en" className="flex flex-wrap justify-center gap-x-1 gap-y-1.5 px-1 pb-1 pt-3 text-[22px] font-extrabold leading-tight">
+          {words.map((w, i) => {
+            const active = playing && t >= w.start && t <= w.end;
+            return (
+              <button
+                key={i}
+                onClick={() => play(w.start - 0.1)}
+                className={`rounded-lg px-1.5 py-0.5 transition-transform ${TONE[wordTone(w.score)]} ${active ? "scale-110 ring-2 ring-orange" : ""}`}
+              >
+                {w.text}
+              </button>
+            );
+          })}
+        </p>
+      </div>
+
+      {findings.map((f) => (
+        <button key={f.phoneme} onClick={() => focus(f)} className="card pop flex items-center gap-3 px-5 py-4 text-left">
+          <div className="flex-1">
+            <div className="flex items-center gap-3">
+              <span className="shrink-0 whitespace-nowrap rounded-2xl bg-orange px-3 py-1 text-[22px] font-black text-white">{phonemeLabel(f.phoneme)}</span>
+              <span className="text-[19px] font-extrabold leading-tight">
+                Звук {phonemeLabel(f.phoneme)} в слове <span lang="en">{f.word.replace(/[^A-Za-z']/g, "")}</span>
+              </span>
+            </div>
+            <p className="mt-2 text-[16px] font-bold leading-snug text-ink">{f.hint}</p>
+            <p className="mt-1 text-[13px] font-bold text-ink-soft">
+              Звук {f.soundScore}/100{f.lipScore !== undefined ? ` · губы ${f.lipScore}/100` : " · губы не видны"}
+            </p>
+          </div>
+          <img src="/img/lips.webp" alt="" className="w-[92px] shrink-0" />
+        </button>
+      ))}
+
+      <div className="card border-2 border-lilac px-5 py-4">
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-lilac px-4 py-1 text-[19px] font-extrabold">Accent DNA</span>
+          {dna.data?.mock && <MockBadge>нет ключа ИИ</MockBadge>}
+        </div>
+        {dna.data ? (
+          <div className="mt-2 text-[19px] font-extrabold leading-snug">
+            <p>{dna.data.regions.map((r) => `${r.name} ${r.pct}%`).join(" · ")}</p>
+            <p>Главный вызов — {dna.data.enemy}</p>
+            <p>{dna.data.joke}</p>
+          </div>
+        ) : dna.status === "error" ? (
+          <p className="mt-2 text-[16px] font-bold">Карточка не загрузилась — разбор от этого не зависит.</p>
+        ) : (
+          <p className="mt-2 flex items-center gap-2 text-[16px] font-bold text-ink-soft">
+            <Spinner /> Угадываем акцент…
+          </p>
+        )}
+        <p className="mt-1 text-[13px] font-semibold text-ink-soft">Развлекательная оценка</p>
+      </div>
+
+      <div className="mt-2 flex flex-col gap-3">
+        {twin.status === "done" ? (
+          <Btn onClick={() => router.push("/twin")} icon={<Icon name="mic" className="size-7" />}>
+            Услышать двойника
+          </Btn>
+        ) : twin.status === "error" ? (
+          <>
+            <Card className="bg-butter px-5 py-3 text-[15px] font-bold">Голос двойника не получился. Можно потренироваться по разбору.</Card>
+            <Btn onClick={() => router.push("/coach")}>Потренироваться</Btn>
+          </>
+        ) : (
+          <Btn disabled icon={<Spinner className="size-7" />}>
+            Готовим голос двойника
+          </Btn>
+        )}
+        {challenge && (
+          <Btn variant="soft" size="md" onClick={() => router.push(`/c/${challenge.id}/result`)}>
+            Сравнить с {challenge.name}
+          </Btn>
+        )}
+      </div>
+    </Screen>
+  );
+}

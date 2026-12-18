@@ -1,0 +1,210 @@
+"use client";
+
+import { buildFindings } from "../analysis";
+import type { AccentDna, Assessment, Integrations, TwinLang, TwinVoice } from "../types";
+import { flow } from "./store";
+
+// Конвейер после записи: оценка → разбор губ → Accent DNA; параллельно голос двойника → видео-двойник.
+
+const VIDEO_TIMEOUT_MS = 120_000;
+
+async function postForm<T>(url: string, form: FormData): Promise<T> {
+  const res = await fetch(url, { method: "POST", body: form });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
+  return data as T;
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
+  return data as T;
+}
+
+export async function loadIntegrations() {
+  if (flow.get().integrations) return;
+  try {
+    const res = await fetch("/api/status");
+    flow.set({ integrations: (await res.json()) as Integrations });
+  } catch {
+    /* статус нужен только для пометок «мок» */
+  }
+}
+
+export function startProcessing() {
+  const s = flow.get();
+  if (!s.recording || !s.wav16 || s.assess.status === "pending") return;
+  flow.set({ assess: { status: "pending" }, dna: { status: "idle" }, twin: { status: "pending" }, video: { status: "idle" } });
+  void runAssess();
+  void runTwin();
+}
+
+async function runAssess() {
+  const s = flow.get();
+  const form = new FormData();
+  form.append("wav", s.wav16!, "rec.wav");
+  form.append("phraseId", s.phraseId);
+  form.append("duration", String(s.recording!.duration));
+  try {
+    const data = await postForm<Assessment>("/api/assess", form);
+    const findings = buildFindings(data, flow.get().recording?.frames ?? []);
+    flow.set({ assess: { status: "done", data }, findings });
+    void runDna(data);
+  } catch (e) {
+    flow.set({ assess: { status: "error", error: e instanceof Error ? e.message : "error" } });
+  }
+}
+
+async function runDna(a: Assessment) {
+  flow.set({ dna: { status: "pending" } });
+  const errors = a.words.flatMap((w) =>
+    w.phonemes.filter((p) => p.score < 70).map((p) => ({ expected: p.ipa, heard: p.heard, word: w.text, score: Math.round(p.score) })),
+  );
+  try {
+    const data = await postJson<AccentDna>("/api/accent-dna", { errors, overall: a.overall });
+    flow.set({ dna: { status: "done", data } });
+  } catch (e) {
+    flow.set({ dna: { status: "error", error: e instanceof Error ? e.message : "error" } });
+  }
+}
+
+async function runTwin() {
+  const s = flow.get();
+  const form = new FormData();
+  form.append("wav", s.wav24!, "sample.wav");
+  form.append("phraseId", s.phraseId);
+  form.append("sessionId", s.sessionId);
+  form.append("consent", s.consent ? "1" : "0");
+  // Видео грузим заранее и параллельно — только если липсинк включён.
+  const upload = s.integrations?.lipsync ? uploadVideo() : Promise.resolve(null);
+  try {
+    const data = await postForm<TwinVoice & { mock?: boolean }>("/api/twin/voice", form);
+    if (data.mock) {
+      // Без ключа ElevenLabs «двойник» — исходная запись. Интерфейс помечает это как мок.
+      const audioUrl = URL.createObjectURL(s.wav24!);
+      flow.set({ twin: { status: "done", data: { audioUrl, mock: true }, mock: true }, video: { status: "skipped" } });
+      return;
+    }
+    flow.set({ twin: { status: "done", data } });
+    const videoUrl = await upload;
+    if (videoUrl && data.sourceUrl) void runLipsync(videoUrl, data.sourceUrl);
+    else flow.set({ video: { status: "skipped" } });
+  } catch (e) {
+    flow.set({ twin: { status: "error", error: e instanceof Error ? e.message : "error" }, video: { status: "skipped" } });
+  }
+}
+
+/** Видео записи — прямо в хранилище провайдера липсинка по выданному сервером слоту. */
+async function uploadVideo(): Promise<string | null> {
+  const s = flow.get();
+  if (!s.recording?.blob) return null;
+  flow.set({ video: { status: "uploading" } });
+  try {
+    const type = s.recording.mime.split(";")[0];
+    const slot = await postJson<{ uploadUrl: string; uploadHeaders: Record<string, string>; downloadUrl: string }>("/api/upload", {
+      size: s.recording.blob.size,
+      type,
+    });
+    const put = await fetch(slot.uploadUrl, { method: "PUT", headers: slot.uploadHeaders, body: s.recording.blob });
+    if (!put.ok) throw new Error(`upload ${put.status}`);
+    return slot.downloadUrl;
+  } catch (e) {
+    console.warn("upload", e);
+    return null;
+  }
+}
+
+async function runLipsync(videoUrl: string, audioUrl: string) {
+  const startedAt = Date.now();
+  flow.set({ video: { status: "pending", startedAt } });
+  try {
+    const job = await postJson<{ jobId?: string; status?: string }>("/api/twin/video", { videoUrl, audioUrl });
+    if (!job.jobId) {
+      flow.set({ video: { status: "skipped" } });
+      return;
+    }
+    while (Date.now() - startedAt < VIDEO_TIMEOUT_MS) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const st = (await (await fetch(`/api/twin/video/${job.jobId}`)).json()) as { status: string; videoUrl?: string };
+      if (st.status === "done" && st.videoUrl) {
+        flow.set({ video: { status: "ready", url: st.videoUrl, startedAt } });
+        return;
+      }
+      if (st.status === "failed") break;
+    }
+  } catch (e) {
+    console.warn("lipsync", e);
+  }
+  // Таймаут или сбой: остаётся аудиоверсия (ТЗ T-6).
+  flow.set({ video: { status: "failed", startedAt } });
+}
+
+export async function requestLang(lang: Exclude<TwinLang, "en">) {
+  const s = flow.get();
+  if (s.langs[lang]?.status === "pending" || s.langs[lang]?.status === "done") return;
+  flow.set((st) => ({ langs: { ...st.langs, [lang]: { status: "pending" } } }));
+  try {
+    const data =
+      s.mode === "demo"
+        ? { mock: true, text: (await import("../phrases")).PHRASES[s.phraseId].translations[lang] }
+        : await postJson<{ audioUrl?: string; text: string; mock?: boolean }>("/api/twin/lang", {
+            sessionId: s.sessionId,
+            phraseId: s.phraseId,
+            lang,
+            ref: s.twin.data?.ref,
+          });
+    const demoUrl = s.mode === "demo" && s.demoLangs?.includes(lang) ? demoAsset(`twin-${lang}.wav`) : undefined;
+    flow.set((st) => ({
+      langs: {
+        ...st.langs,
+        [lang]: { status: "done", data: { url: demoUrl ?? ("audioUrl" in data ? data.audioUrl : undefined), text: data.text, mock: !demoUrl && data.mock } },
+      },
+    }));
+  } catch (e) {
+    flow.set((st) => ({ langs: { ...st.langs, [lang]: { status: "error", error: String(e) } } }));
+  }
+}
+
+export async function requestWord(word: string) {
+  const s = flow.get();
+  const key = word.toLowerCase();
+  if (s.wordAudio[key]?.status === "pending" || s.wordAudio[key]?.status === "done") return;
+  flow.set((st) => ({ wordAudio: { ...st.wordAudio, [key]: { status: "pending" } } }));
+  try {
+    const data =
+      s.mode === "demo"
+        ? { mock: false, audioUrl: demoAsset(`word-${key.replace(/[^a-z]/g, "")}.wav`) }
+        : await postJson<{ audioUrl?: string; mock?: boolean }>("/api/twin/word", { sessionId: s.sessionId, word, ref: s.twin.data?.ref });
+    flow.set((st) => ({ wordAudio: { ...st.wordAudio, [key]: { status: "done", data: { url: data.audioUrl, mock: data.mock } } } }));
+  } catch (e) {
+    flow.set((st) => ({ wordAudio: { ...st.wordAudio, [key]: { status: "error", error: String(e) } } }));
+  }
+}
+
+export async function assessAttempt(wav: Blob, word: string, attempt: number): Promise<Assessment> {
+  const form = new FormData();
+  form.append("wav", wav, "attempt.wav");
+  form.append("word", word);
+  form.append("attempt", String(attempt));
+  return postForm<Assessment>("/api/coach/attempt", form);
+}
+
+export async function createChallenge(name: string, preview?: string): Promise<string> {
+  const s = flow.get();
+  const main = s.findings[0];
+  const { id } = await postJson<{ id: string }>("/api/challenge", {
+    name,
+    score: s.assess.data?.overall.pron ?? 0,
+    phraseId: s.phraseId,
+    hardPhoneme: main?.phoneme ?? "",
+    accentDna: s.dna.data,
+    preview,
+  });
+  return `${window.location.origin}/c/${id}`;
+}
+
+export const DEMO_BASE = "/demo/";
+export function demoAsset(name: string) {
+  return `${DEMO_BASE}${name}`;
+}
