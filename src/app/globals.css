@@ -36,6 +36,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Языковой «шлюз»: статический HTML свёрстан по-русски. Пока клиент не перерисовал его на выбранном языке
+   (data-ui-lang ≠ data-lang-gate), прячем — без мигания русского текста. LANG_BOOT снимает шлюз через 4 с в любом случае. */
+html[data-lang-gate="ru"] [data-ui-lang]:not([data-ui-lang="ru"]),
+html[data-lang-gate="en"] [data-ui-lang]:not([data-ui-lang="en"]),
+html[data-lang-gate="kk"] [data-ui-lang]:not([data-ui-lang="kk"]) {
+  visibility: hidden;
+}
+
 .btn-primary {
   background: linear-gradient(180deg, var(--color-orange-2) 0%, var(--color-orange) 55%, #f45700 100%);
   box-shadow:

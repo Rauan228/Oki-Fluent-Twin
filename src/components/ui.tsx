@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { LangSwitch } from "@/components/LangSwitch";
 import { highlightWord, PHRASES } from "@/lib/phrases";
 import type { PhraseId } from "@/lib/types";
+import { useLang, useT } from "@/lib/client/lang";
+import { ru } from "@/lib/i18n/ru";
 import { useFlow } from "@/lib/client/store";
 
 export function Screen({
@@ -20,16 +23,17 @@ export function Screen({
   badge?: ReactNode;
   children: ReactNode;
 }) {
+  const lang = useLang();
   return (
     <div className="relative min-h-dvh overflow-x-hidden">
       {/* Декор: облака и трава из макетов, поверх неба и под контентом. */}
       <img src="/img/cloud.webp" alt="" aria-hidden className="floaty pointer-events-none absolute -left-4 top-[16%] w-20 opacity-95" />
       <img src="/img/cloud.webp" alt="" aria-hidden className="floaty pointer-events-none absolute -right-6 top-[21%] w-16 -scale-x-100 opacity-90 [animation-delay:1.2s]" />
       <img src="/img/grass.webp" alt="" aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[88px] w-full object-cover object-top" />
-      <main className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-4 pb-28 pt-[max(16px,env(safe-area-inset-top))]">
+      <main data-ui-lang={lang} className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[440px] flex-col px-4 pb-28 pt-[max(16px,env(safe-area-inset-top))]">
         <Header back={back} />
         {badge && <div className="mt-3 flex justify-center">{badge}</div>}
-        {title && <h1 className="title-shadow mt-4 text-center text-[34px] font-black leading-[1.08] text-white">{title}</h1>}
+        {title && <h1 className="title-shadow mt-4 whitespace-pre-line text-center text-[34px] font-black leading-[1.08] text-white">{title}</h1>}
         {subtitle && <p className="mt-1 text-center text-[17px] font-bold text-white/95">{subtitle}</p>}
         <div className="mt-5 flex flex-1 flex-col gap-4">{children}</div>
       </main>
@@ -37,24 +41,29 @@ export function Screen({
   );
 }
 
+// Шапка: «назад» · логотип · переключатель языка. На 390 px логотип ужимается раньше переключателя.
 function Header({ back }: { back?: string | (() => void) }) {
   const router = useRouter();
+  const t = useT();
   const onBack = () => {
     if (typeof back === "function") back();
     else if (back) router.push(back);
   };
   return (
-    <div className="card relative flex h-[56px] items-center justify-center rounded-full !shadow-[0_5px_0_#dccbb5,0_10px_24px_rgb(20_80_140/0.2)]">
-      {back && (
-        <button onClick={onBack} aria-label="Назад" className="absolute left-3 grid size-10 place-items-center rounded-full text-ink active:bg-cream-2">
+    <div className="card relative flex h-[56px] items-center gap-1 rounded-full px-2 !shadow-[0_5px_0_#dccbb5,0_10px_24px_rgb(20_80_140/0.2)]">
+      {back ? (
+        <button onClick={onBack} aria-label={t.common.back} className="grid size-10 shrink-0 place-items-center rounded-full text-ink active:bg-cream-2">
           <Icon name="back" className="size-6" />
         </button>
+      ) : (
+        <span className="w-2 shrink-0" />
       )}
-      <Link href="/" className="flex items-center gap-2.5 text-[22px] font-extrabold">
+      <Link href="/" className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap text-[20px] font-extrabold min-[400px]:text-[22px]">
         <span className="text-orange">Oki</span>
-        <span className="h-6 w-[2px] rounded bg-line" />
-        <span className="text-ink">Fluent Twin</span>
+        <span className="h-6 w-[2px] shrink-0 rounded bg-line" />
+        <span className="truncate text-ink">Fluent Twin</span>
       </Link>
+      <LangSwitch />
     </div>
   );
 }
@@ -94,9 +103,10 @@ export function Pill({ children, className = "" }: { children: ReactNode; classN
 
 /** Метка временной заглушки: нужна по CLAUDE.md, чтобы мок не выдавался за настоящий результат. */
 export function MockBadge({ children }: { children: ReactNode }) {
+  const t = useT();
   return (
     <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-orange-deep/50 bg-butter/90 px-2.5 py-0.5 text-[12px] font-bold text-orange-deep">
-      мок · {children}
+      {t.common.mock} · {children}
     </span>
   );
 }
@@ -186,10 +196,13 @@ export function CircleCheck({ state }: { state: "done" | "active" | "todo" }) {
 
 export function DemoBadge() {
   const note = useFlow((s) => s.demoNote);
+  const t = useT();
+  // Пометка из манифеста — запасной вариант: известный русский текст заменяем переводом, свой набор показываем как есть.
+  const title = note === ru.common.demoSynthetic ? t.common.demoSynthetic : note;
   return (
     <span className="flex flex-col items-center gap-1">
-      <Pill>Демо без камеры</Pill>
-      {note && <span title={note}><MockBadge>голос сгенерирован синтезатором, двойник — клон этого же голоса</MockBadge></span>}
+      <Pill>{t.common.demoNoCamera}</Pill>
+      {note && <span title={title}><MockBadge>{t.common.demoNote}</MockBadge></span>}
     </span>
   );
 }
