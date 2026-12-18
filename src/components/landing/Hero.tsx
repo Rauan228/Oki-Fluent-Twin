@@ -124,9 +124,9 @@ export function Hero({ onStart }: { onStart: () => void }) {
           {/* Говорит кот перед зеркалом: хвост пузыря смотрит на его рот, штрихи речи уходят ото рта к зеркалу. */}
           <svg aria-hidden viewBox="0 0 1672 941" className="pointer-events-none absolute inset-0 size-full overflow-visible">
             <mask id="ld-speech-mask">
-              <path d="M1122 492 C1160 500 1200 494 1240 472" className="ld-speech" pathLength={1} strokeDasharray="1" stroke="#fff" strokeWidth="14" fill="none" />
+              <path d="M1098 488 C1150 502 1200 494 1240 472" className="ld-speech" pathLength={1} strokeDasharray="1" stroke="#fff" strokeWidth="14" fill="none" />
             </mask>
-            <path d="M1122 492 C1160 500 1200 494 1240 472" mask="url(#ld-speech-mask)" stroke="#fff" strokeWidth="6" strokeDasharray="9 11" strokeLinecap="round" fill="none" />
+            <path d="M1098 488 C1150 502 1200 494 1240 472" mask="url(#ld-speech-mask)" stroke="#fff" strokeWidth="6" strokeDasharray="9 11" strokeLinecap="round" fill="none" />
           </svg>
           <div aria-hidden className="ld-bubble absolute left-[66.87%] top-[20.83%] w-[10.53%]">
             <svg viewBox="0 0 176 150" className="block w-full overflow-visible drop-shadow-[0_0.25cqw_0_rgb(200_67_0/0.25)]">

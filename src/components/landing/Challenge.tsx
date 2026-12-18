@@ -89,7 +89,7 @@ export function Challenge({ onStart }: { onStart: () => void }) {
       </div>
 
       {/* Лужайка с ромашками. */}
-      <img src="/img/landing/meadow.webp" alt="" aria-hidden width={1152} height={201} loading="lazy" decoding="async" className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] w-full object-cover object-top sm:h-[170px] lg:h-[15vw]" />
+      <img src="/img/landing/meadow.webp" alt="" aria-hidden width={1440} height={233} loading="lazy" decoding="async" className="pointer-events-none absolute inset-x-0 bottom-0 h-[110px] w-full object-cover object-top sm:h-[140px] lg:h-[9.5vw]" />
     </section>
   );
 }

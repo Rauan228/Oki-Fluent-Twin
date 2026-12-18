@@ -46,3 +46,6 @@ next-env.d.ts
 /spike/out/
 /spike/samples/
 /spike/tongue/
+
+# python
+__pycache__/
