@@ -1,4 +1,5 @@
 import "server-only";
+import { phonemeSpans } from "../phonemeTiming";
 import { normWord, TARGET_PHONEMES, wordPhonemes } from "../phrases";
 import type { AccentDna, Assessment, WordResult } from "../types";
 import { ACCENT_SCHEMA, ACCENT_SYSTEM, normalizeDna, type AccentInput } from "./accent";
@@ -192,7 +193,8 @@ export async function openaiAssess(wav16: Buffer, reference: string, duration: n
     const score = clamp(j?.score ?? 0);
     const ph = wordPhonemes(t.text);
     const queue = [...(j?.targets ?? [])];
-    const step = (t.end - t.start) / ph.length;
+    // Звуки внутри слова — по типичной длительности, а не поровну (стенд scripts/lips: 80 % ошибок 15 мс вместо 26).
+    const spans = phonemeSpans(ph, t.start, t.end);
     return {
       text: t.text,
       score,
@@ -204,8 +206,8 @@ export async function openaiAssess(wav16: Buffer, reference: string, duration: n
         return {
           ipa,
           score: clamp(target ? target.score : Math.max(score, 70)),
-          start: t.start + n * step,
-          end: t.start + (n + 1) * step,
+          start: +spans[n].start.toFixed(3),
+          end: +spans[n].end.toFixed(3),
           heard: heardIpa,
         };
       }),
