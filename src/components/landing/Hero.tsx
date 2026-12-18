@@ -119,7 +119,7 @@ export function Hero({ onStart }: { onStart: () => void }) {
           className={`ld-scene ld-par-slow absolute left-[-72.02%] top-[-11.89%] w-[172.02%] [container-type:inline-size] lg:left-0 lg:top-0 lg:w-full ${shown ? "is-in" : ""}`}
         >
           <img src="/img/landing/hero-bg.webp" alt="" width={1672} height={941} className="block aspect-[1672/941] w-full" fetchPriority="high" />
-          <img src="/img/landing/hero-cat.webp" alt="" width={416} height={601} decoding="async" className="ld-lean absolute left-[43.24%] top-[24.02%] w-[24.88%]" />
+          <img src="/img/landing/hero-cat.webp" alt="" width={420} height={601} decoding="async" className="ld-lean absolute left-[43.24%] top-[24.02%] w-[25.12%]" />
           <div aria-hidden className="ld-glint absolute left-[69.74%] top-[16.47%] h-[63.23%] w-[20.75%] overflow-hidden" />
           {/* Говорит кот перед зеркалом: хвост пузыря смотрит на его рот, штрихи речи уходят ото рта к зеркалу. */}
           <svg aria-hidden viewBox="0 0 1672 941" className="pointer-events-none absolute inset-0 size-full overflow-visible">
