@@ -79,11 +79,11 @@ export function Hero({ onStart }: { onStart: () => void }) {
 
       {/* Облака поверх неба — двигаются быстрее фона. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 z-[5]">
-        <span className="ld-par-fast absolute left-[-3%] top-[16%] block w-[22%] max-w-[120px] lg:left-[36%] lg:top-[13%] lg:w-[6.5%]">
-          <img src="/img/cloud.webp" alt="" className="floaty w-full opacity-90" />
+        <span className="ld-par-fast absolute left-[2%] top-[15%] block w-[26%] max-w-[130px] lg:left-[35%] lg:top-[13%] lg:w-[8%] lg:max-w-none">
+          <img src="/img/landing/cloud-sky.webp" alt="" width={224} height={90} className="floaty w-full" />
         </span>
-        <span className="ld-par-fast absolute right-[-4%] top-[34%] block w-[18%] max-w-[100px] lg:left-[3%] lg:right-auto lg:top-[70%] lg:w-[5%]">
-          <img src="/img/cloud.webp" alt="" className="floaty w-full -scale-x-100 opacity-80 [animation-delay:1.4s]" />
+        <span className="ld-par-fast absolute right-[2%] top-[33%] block w-[22%] max-w-[110px] lg:left-[3%] lg:right-auto lg:top-[70%] lg:w-[6%] lg:max-w-none">
+          <img src="/img/landing/cloud-sky.webp" alt="" width={224} height={90} className="floaty w-full -scale-x-100 opacity-90 [animation-delay:1.4s]" />
         </span>
       </div>
 
@@ -115,19 +115,26 @@ export function Hero({ onStart }: { onStart: () => void }) {
         <div
           ref={stage}
           role="img"
-          aria-label="Кот Oki заглядывает в зеркало, а отражение отвечает ему «Wow!»"
+          aria-label="Кот Oki смотрит в зеркало и говорит своему отражению «Wow!»"
           className={`ld-scene ld-par-slow absolute left-[-72.02%] top-[-11.89%] w-[172.02%] [container-type:inline-size] lg:left-0 lg:top-0 lg:w-full ${shown ? "is-in" : ""}`}
         >
           <img src="/img/landing/hero-bg.webp" alt="" width={1672} height={941} className="block aspect-[1672/941] w-full" fetchPriority="high" />
           <img src="/img/landing/hero-cat.webp" alt="" width={416} height={601} decoding="async" className="ld-lean absolute left-[43.24%] top-[24.02%] w-[24.88%]" />
           <div aria-hidden className="ld-glint absolute left-[69.74%] top-[16.47%] h-[63.23%] w-[20.75%] overflow-hidden" />
-          <div aria-hidden className="ld-bubble absolute left-[67.45%] top-[25.9%] w-[10.6%]">
+          {/* Говорит кот перед зеркалом: хвост пузыря смотрит на его рот, штрихи речи уходят ото рта к зеркалу. */}
+          <svg aria-hidden viewBox="0 0 1672 941" className="pointer-events-none absolute inset-0 size-full overflow-visible">
+            <mask id="ld-speech-mask">
+              <path d="M1122 492 C1160 500 1200 494 1240 472" className="ld-speech" pathLength={1} strokeDasharray="1" stroke="#fff" strokeWidth="14" fill="none" />
+            </mask>
+            <path d="M1122 492 C1160 500 1200 494 1240 472" mask="url(#ld-speech-mask)" stroke="#fff" strokeWidth="6" strokeDasharray="9 11" strokeLinecap="round" fill="none" />
+          </svg>
+          <div aria-hidden className="ld-bubble absolute left-[66.87%] top-[20.83%] w-[10.53%]">
             <svg viewBox="0 0 176 150" className="block w-full overflow-visible drop-shadow-[0_0.25cqw_0_rgb(200_67_0/0.25)]">
-              <path d="M100 104 L124 146 L134 98 Z" fill="#fdf5ea" stroke="#f47a14" strokeWidth="6" strokeLinejoin="round" />
-              <ellipse cx="88" cy="62" rx="83" ry="57" fill="#fdf5ea" stroke="#f47a14" strokeWidth="6" />
-              <path d="M104 100 L123 138 L129 96 Z" fill="#fdf5ea" />
+              <path d="M28 104 L9 159 L57 115 Z" fill="#fdf5ea" stroke="#f47a14" strokeWidth="6" strokeLinejoin="round" />
+              <ellipse cx="90" cy="62" rx="83" ry="57" fill="#fdf5ea" stroke="#f47a14" strokeWidth="6" />
+              <path d="M32 100 L15 150 L53 111 Z" fill="#fdf5ea" />
             </svg>
-            <span lang="en" className="absolute inset-x-0 top-[17%] -rotate-6 text-center text-[2.45cqw] font-black leading-none text-ink">
+            <span lang="en" className="absolute inset-x-0 top-[17%] -rotate-6 pl-[4%] text-center text-[2.45cqw] font-black leading-none text-ink">
               Wow!
             </span>
           </div>

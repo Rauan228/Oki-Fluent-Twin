@@ -16,8 +16,8 @@ export function Challenge({ onStart }: { onStart: () => void }) {
   const [fan, shown] = useReveal<HTMLDivElement>(0.35);
   return (
     <section id="challenge" className="relative scroll-mt-4 overflow-hidden bg-[#e5d4fb] px-4 pb-[150px] pt-8 sm:pb-[190px] lg:pb-[13vw] lg:pt-[3vw]">
-      <img src="/img/cloud.webp" alt="" aria-hidden className="floaty pointer-events-none absolute left-[13%] top-[3%] w-[90px] opacity-80 lg:w-[7vw]" />
-      <img src="/img/cloud.webp" alt="" aria-hidden className="floaty pointer-events-none absolute right-[4%] top-[8%] hidden sm:block w-[80px] -scale-x-100 opacity-80 [animation-delay:1.6s] lg:w-[8vw]" />
+      <img src="/img/landing/cloud-lilac.webp" alt="" aria-hidden width={167} height={71} className="floaty pointer-events-none absolute left-[13%] top-[3%] w-[110px] lg:w-[9vw]" />
+      <img src="/img/landing/cloud-lilac.webp" alt="" aria-hidden width={167} height={71} className="floaty pointer-events-none absolute right-[4%] top-[8%] hidden w-[100px] -scale-x-100 [animation-delay:1.6s] sm:block lg:w-[10vw]" />
 
       <div className="relative mx-auto grid max-w-[1320px] items-center gap-6 lg:grid-cols-[46fr_44fr] lg:gap-[4vw]">
         <div className="mx-auto w-full max-w-[440px] text-center sm:max-w-[560px] lg:order-2 lg:max-w-none lg:text-left">
