@@ -57,8 +57,22 @@ export function pickAudioMime(): string {
 
 let landmarker: Promise<FaceLandmarker> | null = null;
 
+// WASM MediaPipe пишет служебное «INFO: Created TensorFlow Lite XNNPACK delegate» через console.error,
+// и Next.js в dev показывает это как ошибку. Глушим только такие строки.
+let infoMuted = false;
+function muteMediapipeInfo() {
+  if (infoMuted) return;
+  infoMuted = true;
+  const original = console.error;
+  console.error = (...args: unknown[]) => {
+    if (typeof args[0] === "string" && args[0].startsWith("INFO: ")) return;
+    original(...args);
+  };
+}
+
 export function loadLandmarker(): Promise<FaceLandmarker> {
   if (!landmarker) {
+    muteMediapipeInfo();
     landmarker = (async () => {
       const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
       const fileset = await FilesetResolver.forVisionTasks("/mediapipe");
