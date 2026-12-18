@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>lips harness</title>
+<body>
+<script type="module">
+  // Стенд: тот же MediaPipe (public/mediapipe) и тот же extractLipFrame, что у камеры в приложении.
+  import { FaceLandmarker, FilesetResolver } from "/mp/vision_bundle.mjs";
+  import { createMouthProbe, extractLipFrame } from "/lib/lipFeatures.js";
+
+  let lm;
+  let ts = 0;
+  async function landmarker() {
+    if (lm) return lm;
+    const fileset = await FilesetResolver.forVisionTasks("/mediapipe");
+    const create = (delegate) =>
+      FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: "/mediapipe/face_landmarker.task", delegate },
+        runningMode: "VIDEO",
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+      });
+    // Как в приложении: сначала GPU, потом CPU. ?cpu — сразу CPU (в headless GPU эмулируется и медленнее).
+    try {
+      if (location.search.includes("cpu")) throw new Error("cpu");
+      lm = await create("GPU");
+      window.delegate = "GPU";
+    } catch {
+      lm = await create("CPU");
+      window.delegate = "CPU";
+    }
+    return lm;
+  }
+
+  const once = (el, ev) => new Promise((r) => el.addEventListener(ev, r, { once: true }));
+
+  // Покадрово: перемотка на середину кадра, трекинг, признаки. crops — вернуть вырезки рта для разметки и подбора порогов.
+  window.runClip = async (url, fps, crops) => {
+    const det = await landmarker();
+    const probe = createMouthProbe();
+    const video = document.createElement("video");
+    video.muted = true;
+    video.preload = "auto";
+    video.src = url;
+    await once(video, "loadeddata");
+    const n = Math.floor(video.duration * fps + 1e-3);
+    const width = video.videoWidth,
+      height = video.videoHeight;
+    const frames = [];
+    const cropOut = [];
+    // MediaPipe в режиме VIDEO сглаживает по времени: новый ролик — заметный скачок отметки.
+    ts += 10_000;
+    for (let i = 0; i < n; i++) {
+      const seeked = once(video, "seeked");
+      video.currentTime = (i + 0.5) / fps;
+      await seeked;
+      ts += 1000 / fps;
+      const res = det.detectForVideo(video, ts);
+      if (probe) probe.last = undefined;
+      const d = extractLipFrame(res, { image: video, width: video.videoWidth, height: video.videoHeight, probe });
+      if (!d) continue;
+      const f = { t: +(i / fps).toFixed(3), bs: d.bs, lips: d.lips };
+      if (d.mouth) f.mouth = d.mouth;
+      frames.push(f);
+      if (crops && probe?.last) {
+        const { data, w, h, poly } = probe.last;
+        let s = "";
+        for (let k = 0; k < data.length; k += 4) s += String.fromCharCode(data[k], data[k + 1], data[k + 2]);
+        cropOut.push({ t: f.t, w, h, poly: poly.map((v) => +v.toFixed(2)), rgb: btoa(s) });
+      }
+    }
+    video.removeAttribute("src");
+    video.load();
+    return { frames, crops: cropOut, width, height, delegate: window.delegate };
+  };
+  window.ready = true;
+</script>
+</body>
