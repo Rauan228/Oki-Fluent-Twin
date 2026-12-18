@@ -100,6 +100,14 @@ export function alignWords(reference: string, heard: { word: string; start: numb
     for (let m = 0; m < take; m++) times[i + m] = { start: from + m * step, end: from + (m + 1) * step };
     i = k + 1;
   }
+  // Слишком короткое слово (whisper «съел» его) делит промежуток с соседом по длине слов.
+  for (let n = 0; n < tokens.length - 1; n++) {
+    const a = times[n]!;
+    const b = times[n + 1]!;
+    if (a.end - a.start >= 0.12) continue;
+    const share = tokens[n].length / (tokens[n].length + tokens[n + 1].length);
+    a.end = b.start = a.start + share * (b.end - a.start);
+  }
   return tokens.map((text, n) => ({ text, ...times[n]! }));
 }
 
