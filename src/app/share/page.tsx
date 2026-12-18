@@ -1,0 +1,205 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Btn, Card, Icon, MockBadge, Pill, Screen, Spinner, DemoBadge } from "@/components/ui";
+import { firstSentenceRange } from "@/lib/analysis";
+import { composeClip } from "@/lib/client/clip";
+import { createChallenge } from "@/lib/client/pipeline";
+import { flow, useFlow } from "@/lib/client/store";
+import { PHRASES } from "@/lib/phrases";
+import { DevDemoExport } from "./DevDemoExport";
+
+const OKI_URL = "https://okilang.app/ru";
+
+export default function SharePage() {
+  const router = useRouter();
+  const mode = useFlow((s) => s.mode);
+  const recording = useFlow((s) => s.recording);
+  const clip = useFlow((s) => s.clip);
+  const twin = useFlow((s) => s.twin);
+  const [progress, setProgress] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (!recording || twin.status !== "done") router.replace("/");
+  }, [recording, twin.status, router]);
+
+  useEffect(() => {
+    const s = flow.get();
+    if (started.current || s.clip || !s.recording || !s.twin.data) return;
+    started.current = true;
+    const words = s.assess.data?.words ?? [];
+    const origRange = firstSentenceRange(words) ?? [0, Math.min(6, s.recording.duration)];
+    const twinWords = s.twin.data.words;
+    const twinRange = twinWords?.length ? (firstSentenceRange(twinWords) ?? undefined) : undefined;
+    const subtitle = PHRASES[s.phraseId].text.split(/(?<=[.!?])\s/)[0];
+    composeClip({
+      origUrl: s.recording.url,
+      origRange: [origRange[0], Math.min(origRange[1], s.recording.duration)],
+      twinVideoUrl: s.video.status === "ready" ? s.video.url : undefined,
+      twinAudioUrl: s.twin.data.audioUrl,
+      twinRange: s.twin.mock ? [origRange[0], origRange[1]] : twinRange,
+      subtitle,
+      mirror: s.mode !== "demo",
+      siteUrl: window.location.host,
+      onProgress: setProgress,
+    })
+      .then((c) => flow.set({ clip: c }))
+      .catch((e) => {
+        console.error("clip", e);
+        setFailed(true);
+      });
+  }, []);
+
+  // Web Share с файлом есть не везде (S-2): иначе показываем «Скачать ролик».
+  const canShareFile = useMemo(() => {
+    if (!clip) return false;
+    const file = new File([clip.blob], `oki-fluent-twin.${clip.mime.includes("mp4") ? "mp4" : "webm"}`, { type: clip.mime });
+    return Boolean(navigator.canShare?.({ files: [file] }));
+  }, [clip]);
+
+  if (!recording) return null;
+
+  const fileName = `oki-fluent-twin.${clip?.mime.includes("mp4") ? "mp4" : "webm"}`;
+  const share = async () => {
+    if (!clip) return;
+    const file = new File([clip.blob], fileName, { type: clip.mime });
+    try {
+      await navigator.share({ files: [file], title: "Oki Fluent Twin", text: `Я и мой двойник без акцента 🤯 ${window.location.origin}` });
+    } catch {
+      /* пользователь закрыл меню */
+    }
+  };
+
+  return (
+    <Screen back={mode === "demo" ? "/twin" : "/coach"} title="Твой ролик готов" badge={mode === "demo" ? <DemoBadge /> : twin.mock ? <MockBadge>«после» — твоя запись, нет ключа голоса</MockBadge> : undefined}>
+      <div className="media-frame mx-auto w-[64%] max-w-[300px] !rounded-[34px] !p-2.5">
+        <div className="relative aspect-[9/16] overflow-hidden rounded-[26px] bg-teal">
+          {clip ? (
+            <video src={clip.url} controls playsInline poster={clip.poster} className="absolute inset-0 size-full object-cover" />
+          ) : (
+            <>
+              <img src="/img/tile-you.webp" alt="" className="absolute inset-x-0 top-0 h-1/2 w-full object-cover" />
+              <img src="/img/tile-twin.webp" alt="" className="absolute inset-x-0 bottom-0 h-1/2 w-full object-cover" />
+              <Pill className="absolute left-3 top-3">До</Pill>
+              <Pill className="absolute left-3 top-[calc(50%+12px)]">После</Pill>
+              <div className="absolute inset-0 grid place-items-center bg-ink/30">
+                <div className="flex flex-col items-center gap-2 rounded-3xl bg-cream px-5 py-4 text-center font-extrabold">
+                  {failed ? (
+                    <span className="text-[15px]">Ролик не собрался в этом браузере. Попробуй Chrome или Safari.</span>
+                  ) : (
+                    <>
+                      <Spinner className="size-8 text-orange" />
+                      <span className="text-[15px]">Собираем ролик… {Math.round(progress * 100)}%</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {canShareFile ? (
+        <Btn onClick={share} disabled={!clip} icon={<Icon name="share" className="size-7" />}>Поделиться роликом</Btn>
+      ) : (
+        <a
+          href={clip?.url}
+          download={fileName}
+          aria-disabled={!clip}
+          className={`btn-primary flex h-[64px] w-full items-center justify-center gap-3 rounded-full text-[22px] font-extrabold ${clip ? "" : "pointer-events-none opacity-70"}`}
+        >
+          <Icon name="download" className="size-7" /> Скачать ролик
+        </a>
+      )}
+
+      <ChallengeBox />
+
+      <Card className="px-6 py-4">
+        <p className="text-[19px] font-extrabold leading-snug">Сохрани двойника и тренируйся каждый день</p>
+        <a href={OKI_URL} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[19px] font-black text-orange">
+          Открыть Oki
+        </a>
+        <p className="mt-1 text-[12px] font-semibold text-ink-soft">Заглушка: переход на сайт Oki вместо deep link в приложение.</p>
+      </Card>
+
+      {process.env.NODE_ENV === "development" && mode === "live" && <DevDemoExport />}
+    </Screen>
+  );
+}
+
+function ChallengeBox() {
+  const poster = useFlow((s) => s.clip?.poster);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState(false);
+
+  const create = async () => {
+    if (!name.trim()) return;
+    setBusy(true);
+    setError(false);
+    try {
+      setLink(await createChallenge(name.trim(), poster));
+    } catch {
+      setError(true);
+    }
+    setBusy(false);
+  };
+  const copy = async () => {
+    if (!link) return;
+    try {
+      if (navigator.share) await navigator.share({ title: "Oki Fluent Twin", text: `${name} бросает вызов: прочитай фразу лучше!`, url: link });
+      else {
+        await navigator.clipboard.writeText(link);
+        setCopied(true);
+      }
+    } catch {
+      await navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => undefined);
+    }
+  };
+
+  if (!open)
+    return (
+      <Btn variant="soft" size="md" onClick={() => setOpen(true)} icon={<Icon name="link" className="size-6" />}>
+        Бросить вызов другу
+      </Btn>
+    );
+  return (
+    <Card className="px-5 py-4">
+      {link ? (
+        <>
+          <p className="text-[17px] font-extrabold">Ссылка-вызов готова</p>
+          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-cream-2 px-3 py-2">
+            <span className="flex-1 truncate text-[15px] font-bold">{link}</span>
+            <button onClick={copy} className="btn-primary flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] font-extrabold">
+              <Icon name="copy" className="size-5" /> {copied ? "Скопировано" : "Отправить"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <label className="text-[17px] font-extrabold" htmlFor="ch-name">Как тебя подписать в вызове?</label>
+          <div className="mt-2 flex gap-2">
+            <input
+              id="ch-name"
+              value={name}
+              maxLength={24}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Имя"
+              className="h-12 flex-1 rounded-full border-2 border-line bg-white px-4 text-[17px] font-bold outline-none focus:border-orange"
+            />
+            <button onClick={create} disabled={!name.trim() || busy} className="btn-primary h-12 rounded-full px-5 text-[16px] font-extrabold">
+              {busy ? <Spinner /> : "Создать"}
+            </button>
+          </div>
+          {error && <p className="mt-2 text-[14px] font-bold text-bad">Не получилось создать ссылку, попробуй ещё раз.</p>}
+        </>
+      )}
+    </Card>
+  );
+}

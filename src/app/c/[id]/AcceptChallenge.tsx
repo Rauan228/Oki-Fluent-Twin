@@ -1,0 +1,43 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Btn, Card, Icon, Screen } from "@/components/ui";
+import { flow } from "@/lib/client/store";
+import type { Challenge } from "@/lib/types";
+
+export function AcceptChallenge({ challenge }: { challenge: Challenge }) {
+  const router = useRouter();
+  const accept = () => {
+    flow.resetResults({ mode: "live", challenge, phraseId: challenge.phraseId });
+    router.push("/start");
+  };
+  return (
+    <Screen back="/" title={<>{challenge.name}<br />бросает вызов!</>}>
+      <Card className="p-3">
+        <div className="relative overflow-hidden rounded-[22px] bg-teal">
+          <img src={challenge.preview ?? "/img/tile-challenge.webp"} alt="" className="aspect-[722/420] w-full object-cover" />
+          <span className="absolute left-1/2 top-1/2 grid size-[68px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-cream text-orange shadow-[0_5px_0_#dccbb5]">
+            <Icon name="play" className="size-9" />
+          </span>
+        </div>
+        <p className="mt-3 text-center text-[30px] font-black">{challenge.name}</p>
+        <div className="mt-2 rounded-[22px] bg-cream-2 py-3 text-center">
+          <p className="text-[40px] font-black leading-none">{challenge.score} из 100</p>
+          <p className="mt-1 text-[18px] font-bold text-ink-soft">Произношение</p>
+        </div>
+        {challenge.accentDna && (
+          <div className="mt-2 rounded-[22px] bg-lilac py-3 text-center">
+            <p className="text-[22px] font-extrabold text-lilac-ink">Accent DNA</p>
+            <p className="text-[19px] font-extrabold">{challenge.accentDna.regions.map((r) => `${r.name} ${r.pct}%`).join(" · ")}</p>
+          </div>
+        )}
+        <p className="mt-2 text-center text-[14px] font-semibold text-ink-soft">Развлекательная оценка</p>
+      </Card>
+      <p className="title-shadow text-center text-[21px] font-extrabold leading-snug text-white">
+        Прочитай ту же фразу
+        <br />и сравни результат.
+      </p>
+      <Btn onClick={accept}>Принять вызов</Btn>
+    </Screen>
+  );
+}

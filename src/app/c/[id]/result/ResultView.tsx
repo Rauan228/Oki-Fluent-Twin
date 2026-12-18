@@ -1,0 +1,82 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Btn, Card, Icon, Screen, Spinner } from "@/components/ui";
+import { phonemeLabel } from "@/lib/analysis";
+import { useFlow } from "@/lib/client/store";
+import { PHRASES } from "@/lib/phrases";
+import type { Challenge } from "@/lib/types";
+
+// Сравнение результатов челленджа (ТЗ §5.7 S-4).
+export function ResultView({ id }: { id: string }) {
+  const router = useRouter();
+  const stored = useFlow((s) => s.challenge);
+  const myScore = useFlow((s) => s.assess.data?.overall.pron);
+  const myHard = useFlow((s) => s.findings[0]?.phoneme);
+  const [challenge, setChallenge] = useState<Challenge | null>(stored?.id === id ? stored : null);
+
+  useEffect(() => {
+    if (challenge) return;
+    fetch(`/api/challenge/${id}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setChallenge)
+      .catch(() => router.replace(`/c/${id}`));
+  }, [challenge, id, router]);
+
+  useEffect(() => {
+    if (myScore === undefined) router.replace(`/c/${id}`);
+  }, [myScore, id, router]);
+
+  if (!challenge || myScore === undefined) {
+    return (
+      <Screen back="/" title="Результаты челленджа">
+        <div className="grid flex-1 place-items-center text-white"><Spinner className="size-10" /></div>
+      </Screen>
+    );
+  }
+
+  const phrase = PHRASES[challenge.phraseId].text.split(/(?<=[.!?])\s/)[0];
+  const win = myScore >= challenge.score;
+  const share = async () => {
+    const text = win
+      ? `Мой результат выше, чем у ${challenge.name}: ${myScore} против ${challenge.score} 🎉 Попробуй тоже:`
+      : `${challenge.name} пока впереди: ${challenge.score} против моих ${myScore}. Попробуй тоже:`;
+    const url = `${window.location.origin}/c/${challenge.id}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Oki Fluent Twin", text, url });
+      else await navigator.clipboard.writeText(`${text} ${url}`);
+    } catch {
+      /* закрыли меню */
+    }
+  };
+
+  return (
+    <Screen back="/analysis" title={<>Результаты<br />челленджа</>}>
+      <Card className="p-3">
+        <p className="py-2 text-center text-[26px] font-black">Произношение</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { name: challenge.name, score: challenge.score, hard: challenge.hardPhoneme, img: "/img/tile-friend.webp" },
+            { name: "Ты", score: myScore, hard: myHard, img: "/img/tile-me.webp" },
+          ].map((p) => (
+            <div key={p.name} className="rounded-[22px] bg-cream-2 pb-3 text-center">
+              <img src={p.img} alt="" className="aspect-[368/413] w-full rounded-[22px] object-cover" />
+              <p className="mt-2 text-[22px] font-black">{p.name}</p>
+              <p className="mx-2 mt-1 rounded-full bg-[#f1e0c8] py-1.5 text-[22px] font-black">{p.score} из 100</p>
+              {p.hard && <p className="mt-2 text-[15px] font-bold">Сложный звук {phonemeLabel(p.hard)}</p>}
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center gap-3 rounded-[22px] bg-cream-2 px-4 py-3">
+          <img src="/img/lips.webp" alt="" className="w-14" />
+          <span className="h-8 w-[2px] bg-line" />
+          <span lang="en" className="text-[17px] font-extrabold">{phrase}</span>
+        </div>
+      </Card>
+      <p className="title-shadow text-center text-[20px] font-extrabold text-white">{win ? "Победа! 🎉" : "Почти! Потренируйся и попробуй ещё."}</p>
+      <Btn onClick={share} icon={<Icon name="share" className="size-7" />}>Поделиться результатом</Btn>
+      <Btn variant="soft" size="md" className="mx-auto !w-[86%]" onClick={() => router.push("/")}>На главную</Btn>
+    </Screen>
+  );
+}
