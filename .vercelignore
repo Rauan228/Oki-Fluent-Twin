@@ -1,0 +1,8 @@
+.env*.local
+.env
+spike/
+Engineer take-home assignment.pdf
+docs/
+scripts/
+*.tsbuildinfo
+deploy/

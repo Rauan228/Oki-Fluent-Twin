@@ -60,12 +60,27 @@ npm run dev                   # камера работает только на 
 2. На экране шеринга нажать «DEV: сохранить этот прогон как демо-набор» (кнопка есть только в dev).
 3. Положить скачанные файлы в `public/demo/`.
 
-## Деплой (Vercel)
+## Деплой: фронт на Vercel, API на VPS
 
-1. `npx vercel login`, затем `npx vercel --prod` из корня проекта.
-2. Переменные: `OPENAI_API_KEY`, `WAVESPEED_API_KEY`, `SESSION_SECRET`, `CRON_SECRET` (`npx vercel env add <ИМЯ> production`).
-3. Необязательно: подключить Upstash Redis в Storage — тогда ссылки-вызовы станут короткими, а лимиты общими.
-4. Cron `/api/cleanup` описан в `vercel.json`.
+Ключи API живут только на VPS. Vercel собирает тот же код как фронт и ходит в API по `NEXT_PUBLIC_API_URL`.
+
+```
+браузер ──► Vercel (страницы)          NEXT_PUBLIC_API_URL=https://oki.178.88.115.213.sslip.io
+   └──────► VPS nginx ─► next start :3130 ─► OpenAI, WaveSpeed
+```
+
+**VPS** (Ubuntu, Node 22, pm2, nginx, certbot), каталог `/opt/oki-fluent-twin`:
+
+1. `git clone https://github.com/Rauan228/Oki-Fluent-Twin /opt/oki-fluent-twin`, рядом положить `.env.local` по образцу `.env.example`.
+2. `bash deploy/deploy.sh` — `npm ci`, сборка, запуск через pm2 (`deploy/ecosystem.config.cjs`, порт 3130 только на localhost).
+3. `deploy/nginx.conf` → `/etc/nginx/sites-enabled/oki-fluent-twin`, `nginx -t && systemctl reload nginx`, затем `certbot --nginx -d oki.178.88.115.213.sslip.io`.
+4. Обновление: `bash deploy/deploy.sh`.
+
+Без Vercel VPS отдаёт всё приложение сам: `https://oki.178.88.115.213.sslip.io`.
+
+**Vercel:** импортировать репозиторий, задать одну переменную `NEXT_PUBLIC_API_URL=https://oki.178.88.115.213.sslip.io` (без слеша в конце), задеплоить. Ключи на Vercel не нужны. CORS в `deploy/nginx.conf` пропускает `https://oki-fluent-twin*.vercel.app`; для своего домена добавить строку в `map`.
+
+Лимиты считаются в памяти процесса — на одном VPS они общие для всех запросов, KV не нужен. Ссылки-вызовы подписаны `SESSION_SECRET` на VPS; страница `/c/[id]` на Vercel проверяет их через API.
 
 Приватность (ТЗ §7): задачи WaveSpeed (сгенерированный голос) удаляются у провайдера сразу после скачивания. Загруженный образец голоса API удалить не позволяет — WaveSpeed стирает загрузки сам через 7 дней, поэтому экран согласия обещает «максимум через 7 дней», а не 24 часа, как в ТЗ.
 
