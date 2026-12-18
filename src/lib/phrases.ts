@@ -72,8 +72,10 @@ export function normWord(w: string): string {
 
 export function wordPhonemes(word: string): string[] {
   const key = normWord(word).replace(/'/g, "");
-  // Незнакомое слово: буквы как грубая разметка.
-  return WORD_PHONEMES[key] ?? key.split("").slice(0, 4);
+  // Незнакомое слово: буквы как грубая разметка, но без целевых звуков — «snow» не должно дать ложный /w/.
+  if (WORD_PHONEMES[key]) return WORD_PHONEMES[key];
+  const letters = key.split("").filter((c) => !TARGET_PHONEMES.includes(c)).slice(0, 4);
+  return letters.length ? letters : ["?"];
 }
 
 export function randomPhraseId(): PhraseId {
