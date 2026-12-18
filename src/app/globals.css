@@ -1,26 +1,146 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Палитра снята с макетов docs/design: голубое небо, кремовые карточки, оранжевые объёмные кнопки. */
+@theme {
+  --color-sky-top: #1a9ff0;
+  --color-sky-bottom: #7fd0fb;
+  --color-cream: #fdf5ea;
+  --color-cream-2: #f3e9dc;
+  --color-line: #eadfcf;
+  --color-ink: #4a2511;
+  --color-ink-soft: #7a5440;
+  --color-orange: #ff6a0a;
+  --color-orange-2: #ff8a1f;
+  --color-orange-deep: #c84300;
+  --color-teal: #87e0db;
+  --color-butter: #fde48d;
+  --color-lilac: #eadcfe;
+  --color-lilac-ink: #7c4fd0;
+  --color-good: #2f9e44;
+  --color-good-bg: #dff3d8;
+  --color-mid: #b65a00;
+  --color-mid-bg: #fde9b8;
+  --color-bad: #a80d0d;
+  --color-bad-bg: #fbd4d0;
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-sky-top);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink);
+  background: linear-gradient(180deg, var(--color-sky-top) 0%, #4cb6f7 45%, var(--color-sky-bottom) 100%);
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, var(--color-orange-2) 0%, var(--color-orange) 55%, #f45700 100%);
+  box-shadow:
+    0 6px 0 var(--color-orange-deep),
+    0 12px 24px rgb(160 60 0 / 0.25),
+    inset 0 2px 0 rgb(255 255 255 / 0.35);
+  color: #fff;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 var(--color-orange-deep),
+    0 6px 12px rgb(160 60 0 / 0.2);
+}
+.btn-primary:disabled {
+  filter: saturate(0.55) brightness(1.05);
+  cursor: default;
+}
+
+.btn-soft {
+  background: var(--color-cream);
+  box-shadow:
+    0 5px 0 #dccbb5,
+    0 10px 20px rgb(30 90 150 / 0.18);
+  color: var(--color-ink);
+  transition: transform 0.08s;
+}
+.btn-soft:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+.card {
+  background: var(--color-cream);
+  border-radius: 28px;
+  box-shadow:
+    0 6px 0 #e3d3bd,
+    0 16px 32px rgb(20 80 140 / 0.18);
+}
+
+.media-frame {
+  border-radius: 30px;
+  background: var(--color-cream);
+  padding: 10px;
+  box-shadow:
+    0 6px 0 #e3d3bd,
+    0 16px 32px rgb(20 80 140 / 0.2);
+}
+
+.title-shadow {
+  text-shadow: 0 3px 12px rgb(0 60 140 / 0.25);
+}
+
+@keyframes scan {
+  0% {
+    transform: translateY(-40%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+.scan-line {
+  animation: scan 1.6s ease-in-out infinite;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pop {
+  animation: pop 0.35s ease-out both;
+}
+
+@keyframes floaty {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.floaty {
+  animation: floaty 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-line,
+  .pop,
+  .floaty {
+    animation: none;
+  }
 }
