@@ -13,19 +13,26 @@ const VIDEO_TIMEOUT_MS = 120_000;
 // Фронт на Vercel, API на VPS: базовый адрес задаётся при сборке. Пусто — тот же origin.
 export const apiUrl = (path: string) => (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "") + path;
 
-async function postForm<T>(url: string, form: FormData): Promise<T> {
-  const res = await fetch(apiUrl(url), { method: "POST", body: form });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
-  return data as T;
+// Сервер недоступен на мгновение (перезапуск при деплое, ~1 с): nginx отвечает 502–504 без нашего JSON,
+// или рвётся сеть. Такой запрос до приложения не дошёл — повторяем один раз. Ошибки приложения не повторяем.
+async function post<T>(url: string, init: RequestInit): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(apiUrl(url), { method: "POST", ...init }).catch((e: unknown) => e as Error);
+    const data = res instanceof Response ? await res.json().catch(() => null) : null;
+    const unreachable = !(res instanceof Response) || (res.status >= 502 && res.status <= 504 && data === null);
+    if (unreachable && attempt === 0) {
+      await new Promise((r) => setTimeout(r, 800));
+      continue;
+    }
+    if (!(res instanceof Response)) throw res;
+    if (!res.ok) throw new Error((data as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+    return data as T;
+  }
 }
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(apiUrl(url), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
-  return data as T;
-}
+const postForm = <T>(url: string, form: FormData) => post<T>(url, { body: form });
+const postJson = <T>(url: string, body: unknown) =>
+  post<T>(url, { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export async function loadIntegrations() {
   if (flow.get().integrations) return;
