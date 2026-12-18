@@ -44,20 +44,31 @@ export const VideoStage = forwardRef<
 
   useEffect(() => {
     let raf = 0;
+    // Размер холста — от наблюдателя; кадр перерисовываем, только если что-то изменилось (на паузе — ничего).
+    const box = { w: 0, h: 0 };
+    let drawn = "";
+    const ro = new ResizeObserver(([e]) => {
+      box.w = e.contentRect.width;
+      box.h = e.contentRect.height;
+    });
+    if (canvasRef.current) ro.observe(canvasRef.current);
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const v = videoRef.current;
       const canvas = canvasRef.current;
-      if (!v || !canvas) return;
+      if (!v || !canvas || !box.w) return;
       const { frames: fr, errors: errs, slowOnErrors: slow, forceSlow: force, loopRange: loop, onTime: cbTime } = props.current;
       const t = v.currentTime;
       if (loop && !v.paused && (t >= loop[1] || t < loop[0] - 0.05)) v.currentTime = loop[0];
       const inError = errs.some(([a, b]) => t >= a - 0.05 && t <= b + 0.05);
       const rate = force || (slow && inError) ? 0.5 : 1;
       if (v.playbackRate !== rate) v.playbackRate = rate;
+      const key = `${t}|${box.w}|${box.h}|${v.videoWidth}|${inError}|${fr.length}`;
+      if (key === drawn) return;
+      drawn = key;
       cbTime?.(t);
 
-      const rect = canvas.getBoundingClientRect();
+      const rect = { width: box.w, height: box.h };
       const dpr = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(rect.width * dpr)) {
         canvas.width = Math.round(rect.width * dpr);
@@ -73,7 +84,10 @@ export const VideoStage = forwardRef<
       drawLips(g, frame.lips, fit, inError ? "#ff3b30" : "#5ef08a");
     };
     tick();
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [mirror]);
 
   return (
