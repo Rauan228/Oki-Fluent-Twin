@@ -3,17 +3,19 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Btn, Icon } from "@/components/ui";
+import { useT } from "@/lib/client/lang";
 import { useReveal } from "./motion";
 
 // Положение карточек снято с 04-challenge.png: блок 830×800, проценты от него.
 // --fx/--fy — сдвиг в общую стопку (в долях своей карточки), откуда они расходятся веером.
 const CLIPS = [
-  { key: "after", label: "После", img: "/img/landing/clip-after.webp", w: 332, h: 576, bg: "bg-[#fed64f]", left: 39.32, top: 8.65, width: 44.7, height: 76.9, rot: "6.86deg", fx: "-37.3%", fy: "6.4%", d: "0.25s", alt: "Кот Oki уверенно говорит" },
-  { key: "before", label: "До", img: "/img/landing/clip-before.webp", w: 319, h: 576, bg: "bg-[#73dcba]", left: 8.08, top: 18.25, width: 43.37, height: 77, rot: "-10.56deg", fx: "35.1%", fy: "-6.2%", d: "0.2s", alt: "Кот Oki смотрит в телефон" },
+  { key: "after", img: "/img/landing/clip-after.webp", w: 332, h: 576, bg: "bg-[#fed64f]", left: 39.32, top: 8.65, width: 44.7, height: 76.9, rot: "6.86deg", fx: "-37.3%", fy: "6.4%", d: "0.25s" },
+  { key: "before", img: "/img/landing/clip-before.webp", w: 319, h: 576, bg: "bg-[#73dcba]", left: 8.08, top: 18.25, width: 43.37, height: 77, rot: "-10.56deg", fx: "35.1%", fy: "-6.2%", d: "0.2s" },
 ];
 
 export function Challenge({ onStart }: { onStart: () => void }) {
   const [fan, shown] = useReveal<HTMLDivElement>(0.35);
+  const t = useT();
   return (
     <section id="challenge" className="relative scroll-mt-4 overflow-hidden bg-[#e5d4fb] px-4 pb-[150px] pt-8 sm:pb-[190px] lg:pb-[13vw] lg:pt-[3vw]">
       <img src="/img/landing/cloud-lilac.webp" alt="" aria-hidden width={167} height={71} className="floaty pointer-events-none absolute left-[13%] top-[3%] w-[110px] lg:w-[9vw]" />
@@ -21,19 +23,19 @@ export function Challenge({ onStart }: { onStart: () => void }) {
 
       <div className="relative mx-auto grid max-w-[1320px] items-center gap-6 lg:grid-cols-[46fr_44fr] lg:gap-[4vw]">
         <div className="mx-auto w-full max-w-[440px] text-center sm:max-w-[560px] lg:order-2 lg:max-w-none lg:text-left">
-          <h2 className="text-[44px] font-black leading-[0.98] tracking-tight text-ink sm:text-[56px] lg:text-[clamp(52px,6vw,112px)]">А как звучит твой друг?</h2>
+          <h2 className="text-[44px] font-black leading-[0.98] tracking-tight text-ink sm:text-[56px] lg:text-[clamp(52px,6vw,112px)]">{t.landing.challenge.title}</h2>
           <p className="mt-4 text-[18px] font-extrabold leading-snug text-ink lg:mt-[1.6vw] lg:text-[clamp(18px,2vw,36px)]">
-            Поделись роликом и предложи другу прочитать ту же фразу.
+            {t.landing.challenge.sub}
           </p>
           <div className="mt-6 flex flex-col gap-4 lg:mt-[2.6vw] lg:flex-row lg:gap-[1.2vw]">
             <Btn onClick={onStart} className="lg:h-[clamp(56px,4.6vw,84px)] lg:w-auto lg:px-[2.4vw] lg:text-[clamp(17px,1.65vw,30px)]">
-              Создать своего двойника
+              {t.landing.challenge.create}
             </Btn>
             <Link
               href="/demo"
               className="btn-soft flex h-[56px] items-center justify-center gap-3 whitespace-nowrap rounded-full px-6 text-[19px] font-extrabold lg:h-[clamp(56px,4.6vw,84px)] lg:px-[2.2vw] lg:text-[clamp(17px,1.65vw,30px)]"
             >
-              Смотреть пример
+              {t.landing.example}
             </Link>
           </div>
         </div>
@@ -42,7 +44,7 @@ export function Challenge({ onStart }: { onStart: () => void }) {
         <div
           ref={fan}
           role="img"
-          aria-label="Два ролика «До» и «После» и ссылка для друга"
+          aria-label={t.landing.challenge.fanLabel}
           className={`ld-scene relative mx-auto aspect-[830/800] w-full max-w-[480px] [container-type:inline-size] lg:order-1 lg:max-w-[620px] ${shown ? "is-in" : ""}`}
         >
           {/* Жёлтые штрихи у переднего ролика. */}
@@ -68,8 +70,8 @@ export function Challenge({ onStart }: { onStart: () => void }) {
             >
               <div className="size-full rounded-[4.4cqw] bg-cream p-[2.2cqw] shadow-[0_1cqw_0_#d8c6ea,0_3cqw_5cqw_rgb(90_50_150/0.22)]">
                 <div className={`relative size-full overflow-hidden rounded-[3cqw] ${c.bg}`}>
-                  <img src={c.img} alt={c.alt} width={c.w} height={c.h} loading="lazy" decoding="async" className="size-full object-cover" />
-                  <span className="absolute left-[7%] top-[5%] rounded-full bg-cream px-[2.6cqw] py-[0.9cqw] text-[max(12px,4.2cqw)] font-extrabold leading-tight text-ink shadow-[0_0.5cqw_0_rgb(0_0_0/0.08)]">{c.label}</span>
+                  <img src={c.img} alt={c.key === "after" ? t.landing.challenge.afterAlt : t.landing.challenge.beforeAlt} width={c.w} height={c.h} loading="lazy" decoding="async" className="size-full object-cover" />
+                  <span className="absolute left-[7%] top-[5%] rounded-full bg-cream px-[2.6cqw] py-[0.9cqw] text-[max(12px,4.2cqw)] font-extrabold leading-tight text-ink shadow-[0_0.5cqw_0_rgb(0_0_0/0.08)]">{c.key === "after" ? t.common.after : t.common.before}</span>
                   <span className="absolute bottom-[3.5%] right-[7%] text-[max(12px,4.6cqw)] font-black text-white [text-shadow:0_0.3cqw_0.6cqw_rgb(0_0_0/0.18)]">Oki</span>
                 </div>
               </div>

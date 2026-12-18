@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, type CSSProperties } from "react";
+import { LangSwitch } from "@/components/LangSwitch";
 import { Btn, Icon } from "@/components/ui";
+import { useT } from "@/lib/client/lang";
 import { scrollToId, useReducedMotion, useReveal } from "./motion";
 
-const NAV = [
-  ["how", "Как работает"],
-  ["voice", "До и после"],
-  ["challenge", "Челлендж"],
-] as const;
+const NAV = ["how", "voice", "challenge"] as const;
 
 // Край кремовой волны внизу 01-hero.png (координаты кадра).
 const WAVE = "M0 893 C120 866 230 868 330 884 S520 916 640 916 S900 884 1060 866 S1300 848 1420 860 S1600 884 1672 902 V941 H0 Z";
@@ -19,6 +17,7 @@ export function Hero({ onStart }: { onStart: () => void }) {
   const root = useRef<HTMLElement>(null);
   const [stage, shown] = useReveal<HTMLDivElement>(0.25);
   const reduce = useReducedMotion();
+  const t = useT();
 
   // Лёгкий параллакс: облака быстрее, небо с лужайкой медленнее. Пишем transform прямо слоям в rAF:
   // CSS-переменная на секции пересчитывала бы стили всего героя на каждом кадре прокрутки.
@@ -54,13 +53,13 @@ export function Hero({ onStart }: { onStart: () => void }) {
   return (
     <section ref={root} className="relative overflow-hidden bg-[linear-gradient(180deg,#1896f4_0%,#26a2f8_45%,#5ec4fd_100%)] lg:aspect-[1672/941]">
       {/* Навигация по сценам. */}
-      <nav className="absolute inset-x-0 top-0 z-30 px-4 pt-[max(14px,env(safe-area-inset-top))] lg:px-[3.9%] lg:pt-[1.1%]" aria-label="Разделы">
+      <nav className="absolute inset-x-0 top-0 z-30 px-4 pt-[max(14px,env(safe-area-inset-top))] lg:px-[3.9%] lg:pt-[1.1%]" aria-label={t.landing.navLabel}>
         <div className="card mx-auto flex h-[56px] max-w-[440px] items-center justify-between rounded-full px-5 md:max-w-none lg:h-[clamp(56px,4.6vw,84px)] lg:rounded-[clamp(24px,2vw,36px)] lg:px-[2.2vw]">
-          <Link href="/" className="text-[22px] font-black tracking-tight lg:text-[clamp(22px,1.95vw,34px)]">
+          <Link href="/" className="min-w-0 truncate whitespace-nowrap text-[22px] font-black tracking-tight lg:text-[clamp(22px,1.95vw,34px)]">
             <span className="text-orange-deep">Oki</span> <span className="text-ink">Fluent Twin</span>
           </Link>
-          <div className="hidden items-center gap-[clamp(20px,4vw,72px)] md:flex">
-            {NAV.map(([id, label]) => (
+          <div className="flex shrink-0 items-center gap-[clamp(20px,4vw,72px)]">
+            {NAV.map((id) => (
               <a
                 key={id}
                 href={`#${id}`}
@@ -68,11 +67,12 @@ export function Hero({ onStart }: { onStart: () => void }) {
                   e.preventDefault();
                   scrollToId(id, reduce);
                 }}
-                className="text-[16px] font-extrabold text-ink transition-colors hover:text-orange-deep lg:text-[clamp(16px,1.3vw,22px)]"
+                className="hidden text-[16px] font-extrabold text-ink transition-colors hover:text-orange-deep md:inline lg:text-[clamp(16px,1.3vw,22px)]"
               >
-                {label}
+                {t.landing.nav[id]}
               </a>
             ))}
+            <LangSwitch className="-mr-2 lg:mr-0" />
           </div>
         </div>
       </nav>
@@ -94,18 +94,18 @@ export function Hero({ onStart }: { onStart: () => void }) {
           <span className="block pr-2 text-[68px] italic tracking-tight text-butter sm:text-[88px] lg:text-[7.7vw]">fluent.</span>
         </h1>
         <p className="mx-auto mt-3 max-w-[360px] text-[18px] font-extrabold leading-snug text-cream sm:max-w-[440px] lg:mx-0 lg:mt-[1.6vw] lg:max-w-[34vw] lg:text-[clamp(17px,1.75vw,32px)]">
-          Запиши 15 секунд на английском и услышь свой голос с более чётким произношением.
+          {t.landing.heroLead}
         </p>
         <div className="mt-6 flex flex-col gap-4 lg:mt-[2.6vw] lg:flex-row lg:gap-[1.2vw]">
           <Btn onClick={onStart} icon={<Icon name="mic" className="size-7 lg:size-[1.9vw]" />} className="lg:h-[clamp(56px,4.4vw,80px)] lg:w-auto lg:px-[2vw] lg:text-[clamp(17px,1.45vw,26px)]">
-            Записать 15 секунд
+            {t.landing.heroRecord}
           </Btn>
           <Link
             href="/demo"
             className="btn-soft flex h-[56px] items-center justify-center gap-3 rounded-full px-6 text-[19px] font-extrabold lg:h-[clamp(56px,4.4vw,80px)] lg:px-[2vw] lg:text-[clamp(17px,1.45vw,26px)]"
           >
             <Icon name="play" className="size-6 text-orange lg:size-[1.6vw]" />
-            Смотреть пример
+            {t.landing.example}
           </Link>
         </div>
       </div>
@@ -115,7 +115,7 @@ export function Hero({ onStart }: { onStart: () => void }) {
         <div
           ref={stage}
           role="img"
-          aria-label="Кот Oki смотрит в зеркало и говорит своему отражению «Wow!»"
+          aria-label={t.landing.heroScene}
           className={`ld-scene ld-par-slow absolute left-[-72.02%] top-[-11.89%] w-[172.02%] [container-type:inline-size] lg:left-0 lg:top-0 lg:w-full ${shown ? "is-in" : ""}`}
         >
           <img src="/img/landing/hero-bg.webp" alt="" width={1672} height={941} className="block aspect-[1672/941] w-full" fetchPriority="high" />

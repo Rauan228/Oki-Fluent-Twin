@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Icon } from "@/components/ui";
+import { useT } from "@/lib/client/lang";
 import type { LipFrame, WordResult } from "@/lib/types";
 import { useInView, useReducedMotion, useReveal } from "./motion";
 
 type Tab = "rec" | "scan" | "coach";
 
 const ORDER: Tab[] = ["rec", "scan", "coach"];
-const TABS: Record<Tab, string> = { rec: "Запись", scan: "Разбор", coach: "Тренировка" };
 const AUTO_MS = 4500;
 const REC_MS = 7000;
 // Близость к двойнику на тренировке: иллюстрация, от первой попытки к третьей.
@@ -70,6 +70,8 @@ export function MotionLab() {
   const [panel, shown] = useReveal<HTMLDivElement>(0.4);
   const [section, inView] = useInView<HTMLElement>(0.35);
   const reduce = useReducedMotion();
+  const dict = useT();
+  const lab = dict.landing.lab;
   const [tab, setTab] = useState<Tab>("rec");
   const [seen, setSeen] = useState<Record<Tab, boolean>>({ rec: true, scan: false, coach: false });
   const [touched, setTouched] = useState(false);
@@ -171,9 +173,9 @@ export function MotionLab() {
             {/* 1. Запись: Oki снимает себя на телефон. */}
             <Layer on={tab === "rec"}>
               {reduce || !recReady ? (
-                <img src="/img/landing/lab-rec-poster.webp" alt="Кот Oki держит телефон на вытянутой лапе и снимает себя" width={960} height={720} loading="lazy" decoding="async" className="size-full object-cover" />
+                <img src="/img/landing/lab-rec-poster.webp" alt={lab.recPosterAlt} width={960} height={720} loading="lazy" decoding="async" className="size-full object-cover" />
               ) : (
-                <video ref={recVideo} src="/img/landing/lab-rec.mp4" poster="/img/landing/lab-rec-poster.webp" aria-label="Кот Oki снимает себя на телефон и говорит фразу" muted loop playsInline preload="auto" className="size-full object-cover" />
+                <video ref={recVideo} src="/img/landing/lab-rec.mp4" poster="/img/landing/lab-rec-poster.webp" aria-label={lab.recVideo} muted loop playsInline preload="auto" className="size-full object-cover" />
               )}
               <span className="absolute left-[75.5%] top-[26.4%] flex -rotate-[4deg] items-center gap-[0.7cqw] rounded-full bg-ink/75 px-[1.2cqw] py-[0.4cqw] text-[max(9px,1.9cqw)] font-extrabold tabular-nums text-white">
                 <span className="ld-rec-dot size-[max(6px,1.3cqw)] rounded-full bg-[#ff4d4d]" />
@@ -187,7 +189,7 @@ export function MotionLab() {
               <Phone className="left-[12%] top-[5%] h-[90%] w-[37%]">
                 {seen.scan && (
                   <>
-                    <PhoneVideo ref={scanVideo} src="/demo/original.mp4" active={tab === "scan"} reduce={reduce} label="Ролик: кот Oki читает фразу" />
+                    <PhoneVideo ref={scanVideo} src="/demo/original.mp4" active={tab === "scan"} reduce={reduce} label={lab.scanVideo} />
                     <LipsOverlay video={scanVideo} demo={demo} t={reduce ? 0.1 : t} bad={!!now?.bad} />
                     {!reduce && tab === "scan" && <span key={round} aria-hidden className="ld-phone-scan absolute inset-x-0 h-[1.2cqw] bg-[linear-gradient(90deg,transparent,#b8ffd9_20%,#fff_50%,#b8ffd9_80%,transparent)] shadow-[0_0_2cqw_0.5cqw_rgb(120_255_170/0.55)]" />}
                   </>
@@ -196,21 +198,21 @@ export function MotionLab() {
               <div className={`absolute left-[54%] top-[22%] w-[38%] origin-bottom-left rounded-[3cqw] bg-cream px-[2.6cqw] py-[2cqw] text-center shadow-[0_0.8cqw_0_#dccbb5,0_2cqw_4cqw_rgb(40_60_40/0.18)] transition-[opacity,transform] duration-300 ${hint ? "scale-100 opacity-100" : "scale-90 opacity-0"}`}>
                 <span aria-hidden className="absolute -left-[1.6cqw] top-[42%] size-[3.4cqw] rotate-45 rounded-[0.6cqw] bg-cream" />
                 <p className="relative text-[max(20px,6cqw)] font-black leading-none text-bad" lang="en">/w/</p>
-                <p className="relative mt-[0.8cqw] text-[max(12px,3.2cqw)] font-extrabold text-ink">Округли губы</p>
-                {miss?.heard && <p className="relative mt-[0.6cqw] text-[max(10px,2.3cqw)] font-bold text-ink-soft">слышно /{miss.heard}/</p>}
+                <p className="relative mt-[0.8cqw] text-[max(12px,3.2cqw)] font-extrabold text-ink">{lab.roundLips}</p>
+                {miss?.heard && <p className="relative mt-[0.6cqw] text-[max(10px,2.3cqw)] font-bold text-ink-soft">{lab.heard(miss.heard)}</p>}
               </div>
             </Layer>
 
             {/* 3. Тренировка: двойник на экране, Oki повторяет с округлёнными губами. */}
             <Layer on={tab === "coach"}>
-              <img src="/img/landing/lab-coach.webp" alt="Кот Oki округляет губы и повторяет за двойником" width={540} height={720} loading="lazy" decoding="async" className="absolute bottom-0 left-[2%] h-full w-auto [mask-image:linear-gradient(90deg,#000_82%,transparent)]" />
+              <img src="/img/landing/lab-coach.webp" alt={lab.coachAlt} width={540} height={720} loading="lazy" decoding="async" className="absolute bottom-0 left-[2%] h-full w-auto [mask-image:linear-gradient(90deg,#000_82%,transparent)]" />
               <span className={`absolute left-[30%] top-[5%] rounded-[2.6cqw] bg-cream px-[2.4cqw] py-[1.2cqw] text-[max(13px,3.4cqw)] font-black text-ink shadow-[0_0.6cqw_0_#dccbb5] ${tab === "coach" ? "ld-say" : ""}`} key={tab === "coach" ? round : -1}>
                 <span aria-hidden className="absolute -bottom-[1cqw] left-[18%] size-[2.6cqw] rotate-45 bg-cream" />
-                <span className="relative">Ещё раз!</span>
+                <span className="relative">{lab.again}</span>
               </span>
               <Phone className="left-[60%] top-[5%] h-[90%] w-[35%]">
-                {seen.coach && <PhoneVideo src="/demo/twin.mp4" active={tab === "coach"} reduce={reduce} label="Ролик: двойник Oki произносит фразу" />}
-                <span className="absolute left-[6%] top-[5%] rounded-full bg-cream/90 px-[1.4cqw] py-[0.3cqw] text-[max(9px,1.9cqw)] font-extrabold text-ink">Двойник</span>
+                {seen.coach && <PhoneVideo src="/demo/twin.mp4" active={tab === "coach"} reduce={reduce} label={lab.twinVideo} />}
+                <span className="absolute left-[6%] top-[5%] rounded-full bg-cream/90 px-[1.4cqw] py-[0.3cqw] text-[max(9px,1.9cqw)] font-extrabold text-ink">{dict.common.twin}</span>
               </Phone>
             </Layer>
           </div>
@@ -256,11 +258,11 @@ export function MotionLab() {
 
         {/* Текст и переключатели. */}
         <div className="mx-auto w-full max-w-[440px] text-center sm:max-w-[560px] lg:max-w-none lg:text-left">
-          <h2 className="text-[42px] font-black leading-[0.98] tracking-tight text-ink sm:text-[54px] lg:text-[clamp(48px,5.3vw,96px)]">Увидь, что делают губы.</h2>
+          <h2 className="text-[42px] font-black leading-[0.98] tracking-tight text-ink sm:text-[54px] lg:text-[clamp(48px,5.3vw,96px)]">{lab.title}</h2>
           <p className="mt-4 text-[18px] font-bold leading-snug text-ink-soft lg:mt-[1.6vw] lg:text-[clamp(18px,1.95vw,34px)]">
-            Oki выделяет сложный звук и подсказывает, как его произнести.
+            {lab.sub}
           </p>
-          <div role="tablist" aria-label="Что показать в кадре" className="mt-6 grid grid-cols-3 gap-1 rounded-full border-2 border-line bg-cream p-1.5 shadow-[0_5px_0_#e3d3bd] lg:mt-[2.6vw]">
+          <div role="tablist" aria-label={lab.tabsLabel} className="mt-6 grid grid-cols-3 gap-1 rounded-full border-2 border-line bg-cream p-1.5 shadow-[0_5px_0_#e3d3bd] lg:mt-[2.6vw]">
             {ORDER.map((id) => (
               <button
                 key={id}
@@ -276,7 +278,7 @@ export function MotionLab() {
                   tab === id ? "btn-primary !shadow-[0_4px_0_var(--color-orange-deep)]" : "text-ink hover:bg-cream-2"
                 }`}
               >
-                {TABS[id]}
+                {lab.tabs[id]}
               </button>
             ))}
           </div>
@@ -379,6 +381,7 @@ function RecWords({ t, all }: { t: number; all: boolean }) {
 
 /** Близость к двойнику растёт от первой попытки к третьей. */
 function CoachBar({ reduce }: { reduce: boolean }) {
+  const t = useT();
   const [v, setV] = useState(reduce ? CLOSE_TO : CLOSE_FROM);
   useEffect(() => {
     if (reduce) return;
@@ -388,7 +391,7 @@ function CoachBar({ reduce }: { reduce: boolean }) {
   return (
     <div className="flex-1">
       <div className="flex items-baseline justify-between text-[15px] font-extrabold text-ink lg:text-[clamp(15px,1.35vw,24px)]">
-        <span>Близость к двойнику</span>
+        <span>{t.landing.lab.closeness}</span>
         <span className="tabular-nums text-good">{v}%</span>
       </div>
       <div className="mt-1.5 h-[14px] overflow-hidden rounded-full bg-cream-2 shadow-[inset_0_2px_0_rgb(0_0_0/0.06)] lg:h-[clamp(14px,1.2vw,22px)]">
