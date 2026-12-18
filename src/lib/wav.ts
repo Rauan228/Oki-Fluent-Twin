@@ -56,5 +56,5 @@ export function rms(samples: Float32Array): number {
 export async function toWavs(blob: Blob) {
   // 16 кГц — для Azure; 24 кГц — исходник для клона голоса (лучше тембр, меньше 4.5 МБ).
   const [s16, s24] = await Promise.all([decodeToMono(blob, 16000), decodeToMono(blob, 24000)]);
-  return { wav16: encodeWav(s16, 16000), wav24: encodeWav(s24, 24000), level: rms(s16), duration: s16.length / 16000 };
+  return { wav16: encodeWav(s16, 16000), wav24: encodeWav(s24, 24000), level: rms(s16), duration: s16.length / 16000, samples16: s16 };
 }

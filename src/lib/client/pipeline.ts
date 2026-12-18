@@ -51,7 +51,8 @@ async function runAssess() {
   form.append("duration", String(s.recording!.duration));
   try {
     const data = await postForm<Assessment>("/api/assess", form);
-    const findings = buildFindings(data, flow.get().recording?.frames ?? []);
+    const rec = flow.get().recording;
+    const findings = buildFindings(data, rec?.frames ?? [], rec?.avOffset);
     flow.set({ assess: { status: "done", data }, findings });
     void runDna(data);
   } catch (e) {

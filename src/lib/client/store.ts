@@ -24,6 +24,8 @@ export interface Recording {
   duration: number;
   frames: LipFrame[];
   poster?: string;
+  /** Сдвиг звука относительно кадров губ, с (src/lib/avsync.ts). Нет — считаем 0. */
+  avOffset?: number;
 }
 
 export interface CoachAttempt {

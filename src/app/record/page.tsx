@@ -8,6 +8,7 @@ import { fmtTime, VideoStage, type VideoStageHandle } from "@/components/VideoSt
 import { currentStream, pickVideoMime, type Detection } from "@/lib/client/camera";
 import { startProcessing } from "@/lib/client/pipeline";
 import { flow, useFlow } from "@/lib/client/store";
+import { estimateAvOffset } from "@/lib/avsync";
 import { toWavs } from "@/lib/wav";
 import type { LipFrame } from "@/lib/types";
 
@@ -109,10 +110,12 @@ function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phas
     const blob = new Blob(chunks.current, { type: mime });
     const url = URL.createObjectURL(blob);
     try {
-      const { wav16, wav24, level: lvl } = await toWavs(blob);
+      const { wav16, wav24, level: lvl, samples16 } = await toWavs(blob);
       const faceRatio = frames.current.length / Math.max(1, duration * 20);
+      // Время кадров идёт от onstart, звук — от начала файла: сверяем по раскрытию рта и громкости.
+      const sync = estimateAvOffset(frames.current, samples16, 16000);
       flow.set({
-        recording: { url, blob, mime, duration, frames: frames.current, poster: undefined },
+        recording: { url, blob, mime, duration, frames: frames.current, poster: undefined, avOffset: sync?.offset },
         wav16,
         wav24,
         quality: { quiet: lvl < 0.01, noFace: faceRatio < 0.3 },
@@ -127,7 +130,7 @@ function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phas
 
   function onFrame(d: Detection | null, now: number) {
     if (!d || recRef.current?.state !== "recording") return;
-    frames.current.push({ t: (now - t0.current) / 1000, bs: d.bs, lips: d.lips });
+    frames.current.push({ t: (now - t0.current) / 1000, bs: d.bs, lips: d.lips, ...(d.mouth && { mouth: d.mouth }) });
   }
 
   const title = phase === "countdown" ? "Приготовься" : "Прочитай вслух";
