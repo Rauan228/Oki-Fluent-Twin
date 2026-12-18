@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Btn, Card, Icon, Screen, Spinner } from "@/components/ui";
 import { phonemeLabel } from "@/lib/analysis";
+import { apiUrl } from "@/lib/client/pipeline";
 import { useFlow } from "@/lib/client/store";
 import { PHRASES } from "@/lib/phrases";
 import type { Challenge } from "@/lib/types";
@@ -18,7 +19,7 @@ export function ResultView({ id }: { id: string }) {
 
   useEffect(() => {
     if (challenge) return;
-    fetch(`/api/challenge/${id}`)
+    fetch(apiUrl(`/api/challenge/${id}`))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setChallenge)
       .catch(() => router.replace(`/c/${id}`));

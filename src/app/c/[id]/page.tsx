@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getChallenge } from "@/lib/server/challenges";
+import { loadChallenge } from "@/lib/server/challenges";
 import { AcceptChallenge } from "./AcceptChallenge";
 
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   await connection();
   const { id } = await params;
-  const c = await getChallenge(id);
+  const c = await loadChallenge(id);
   if (!c) return { title: "Oki Fluent Twin" };
   return {
     title: `${c.name} бросает вызов — Oki Fluent Twin`,
@@ -30,7 +30,7 @@ async function ChallengeLoader({ params }: { params: Promise<{ id: string }> }) 
   // Данные из KV живые: явно уходим в рендер на запрос.
   await connection();
   const { id } = await params;
-  const challenge = await getChallenge(id);
+  const challenge = await loadChallenge(id);
   if (!challenge) notFound();
   return <AcceptChallenge challenge={challenge} />;
 }

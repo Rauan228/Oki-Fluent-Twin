@@ -8,15 +8,18 @@ import { flow } from "./store";
 
 const VIDEO_TIMEOUT_MS = 120_000;
 
+// Фронт на Vercel, API на VPS: базовый адрес задаётся при сборке. Пусто — тот же origin.
+export const apiUrl = (path: string) => (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "") + path;
+
 async function postForm<T>(url: string, form: FormData): Promise<T> {
-  const res = await fetch(url, { method: "POST", body: form });
+  const res = await fetch(apiUrl(url), { method: "POST", body: form });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
   return data as T;
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(apiUrl(url), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
   return data as T;
@@ -25,7 +28,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
 export async function loadIntegrations() {
   if (flow.get().integrations) return;
   try {
-    const res = await fetch("/api/status");
+    const res = await fetch(apiUrl("/api/status"));
     flow.set({ integrations: (await res.json()) as Integrations });
   } catch {
     /* статус нужен только для пометок «мок» */
@@ -126,7 +129,7 @@ async function runLipsync(videoUrl: string, audioUrl: string) {
     }
     while (Date.now() - startedAt < VIDEO_TIMEOUT_MS) {
       await new Promise((r) => setTimeout(r, 3000));
-      const st = (await (await fetch(`/api/twin/video/${job.jobId}`)).json()) as { status: string; videoUrl?: string };
+      const st = (await (await fetch(apiUrl(`/api/twin/video/${job.jobId}`))).json()) as { status: string; videoUrl?: string };
       if (st.status === "done" && st.videoUrl) {
         flow.set({ video: { status: "ready", url: st.videoUrl, startedAt } });
         return;

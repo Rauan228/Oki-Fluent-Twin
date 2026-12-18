@@ -51,3 +51,11 @@ export async function getChallenge(id: string): Promise<Challenge | null> {
     createdAt: p.t,
   };
 }
+
+// Фронт на Vercel без секретов: челлендж подписан на API-сервере, поэтому спрашиваем его там.
+export async function loadChallenge(id: string): Promise<Challenge | null> {
+  const api = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  if (!api) return getChallenge(id);
+  const res = await fetch(`${api}/api/challenge/${encodeURIComponent(id)}`, { cache: "no-store" }).catch(() => null);
+  return res?.ok ? ((await res.json()) as Challenge) : null;
+}
