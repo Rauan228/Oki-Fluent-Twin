@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LiveCamera } from "@/components/LiveCamera";
+import { CoachBubble } from "@/components/type/CoachBubble";
 import { Btn, Card, Icon, MockBadge, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { VideoStage } from "@/components/VideoStage";
 import { closeness, phonemeLabel } from "@/lib/analysis";
 import { playClip } from "@/lib/client/audio";
 import { currentStream, pickAudioMime, type Detection } from "@/lib/client/camera";
 import { assessAttempt, requestWord } from "@/lib/client/pipeline";
+import { noteCoachListen, recomputeType } from "@/lib/client/speakingType";
 import { flow, useFlow, type CoachAttempt } from "@/lib/client/store";
 import { framesIn, scoreViseme } from "@/lib/visemes";
 import { decodeToMono, encodeWav } from "@/lib/wav";
@@ -27,6 +29,8 @@ export default function CoachPage() {
   const demoCoach = useFlow((s) => s.demoCoach);
   const words = useFlow((s) => s.assess.data?.words);
   const wordAudio = useFlow((s) => s.wordAudio);
+  // Тип «Разгон» (C): до первой попытки подсвечиваем «Послушать» — сначала эталон, потом своя попытка.
+  const listenFirst = useFlow((s) => s.speakingType?.axes[2]?.letter === "C" && s.typeSignals.coachListens === 0 && s.coach.length === 0);
   const [stream] = useState<MediaStream | null>(() => (typeof window === "undefined" ? null : currentStream()));
   const [phase, setPhase] = useState<"idle" | "recording" | "scoring">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +63,7 @@ export default function CoachPage() {
     : origWord && [Math.max(0, origWord.start - 0.15), origWord.end + 0.2];
 
   const listen = () => {
+    noteCoachListen();
     const w = wordAudio[wordKey]?.data;
     void playClip(w?.url, word, "en");
   };
@@ -94,6 +99,7 @@ export default function CoachPage() {
         const lip = ph ? scoreViseme(main.phoneme, framesIn(frames.current, ph.start, ph.end), frames.current) : null;
         const attempt: CoachAttempt = { sound, lips: lip?.score, close: closeness(sound, lip?.score) };
         flow.set((s) => ({ coach: [...s.coach, attempt] }));
+        recomputeType();
       } catch {
         setError("Не расслышали попытку — скажи слово громче.");
       }
@@ -107,6 +113,7 @@ export default function CoachPage() {
     const list = demoCoach ?? [];
     const next = list[attempts.length % Math.max(1, list.length)];
     if (next) flow.set((s) => ({ coach: [...s.coach, next] }));
+    recomputeType();
   }
 
   const assessMock = flow.get().integrations && !flow.get().integrations?.assess;
@@ -116,7 +123,7 @@ export default function CoachPage() {
       <div className="card mx-auto -mt-1 flex items-center gap-4 rounded-full py-2.5 pl-8 pr-5">
         <span lang="en" className="text-[40px] font-black leading-none">{word}</span>
         <span className="h-9 w-[2px] bg-line" />
-        <button onClick={listen} className="flex items-center gap-2 text-[18px] font-extrabold">
+        <button onClick={listen} className={`flex items-center gap-2 rounded-full text-[18px] font-extrabold ${listenFirst ? "-my-1 -mr-2 animate-pulse bg-butter py-1 pl-2 pr-3 ring-4 ring-orange/50" : ""}`}>
           {wordAudio[wordKey]?.status === "pending" ? <Spinner className="size-7 text-orange" /> : <Icon name="speaker" className="size-8 text-orange" />}
           Послушать
         </button>
@@ -138,6 +145,8 @@ export default function CoachPage() {
           <figcaption className="py-2 text-center text-[19px] font-extrabold">{useLipsync ? "Двойник · 0.5×" : "Запись · 0.5×"}</figcaption>
         </figure>
       </div>
+
+      <CoachBubble word={word} sound={phonemeLabel(main.phoneme)} attempts={attempts} />
 
       <Card className="px-6 py-4">
         <div className="flex items-center gap-4">

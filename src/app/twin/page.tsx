@@ -6,6 +6,7 @@ import { Btn, Icon, MockBadge, Screen, Spinner, DemoBadge } from "@/components/u
 import { PlayButton, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
 import { playClip, stopAudio } from "@/lib/client/audio";
 import { requestLang } from "@/lib/client/pipeline";
+import { noteLang, noteTwinPlay } from "@/lib/client/speakingType";
 import { flow, useFlow } from "@/lib/client/store";
 import { phonemeLabel } from "@/lib/analysis";
 import { PHRASES } from "@/lib/phrases";
@@ -23,6 +24,7 @@ export default function TwinPage() {
   const langs = useFlow((s) => s.langs);
   const phraseId = useFlow((s) => s.phraseId);
   const findings = useFlow((s) => s.findings);
+  const hasType = useFlow((s) => Boolean(s.speakingType));
   const [side, setSide] = useState<"orig" | "twin">("twin");
   const [lang, setLang] = useState<TwinLang>("en");
   const [playing, setPlaying] = useState(false);
@@ -61,6 +63,7 @@ export default function TwinPage() {
   async function playTwin(l: TwinLang = lang) {
     stopAll();
     setSide("twin");
+    noteTwinPlay();
     if (l === "en" && video.status === "ready" && lipsyncRef.current) {
       lipsyncRef.current.currentTime = 0;
       await lipsyncRef.current.play().catch(() => undefined);
@@ -93,6 +96,7 @@ export default function TwinPage() {
     stopAll();
     setLang(l);
     setSide("twin");
+    noteLang(l);
     if (l === "en") return;
     void requestLang(l).then(() => {
       if (flow.get().langs[l]?.status === "done") void playTwin(l);
@@ -164,7 +168,10 @@ export default function TwinPage() {
       </div>
 
       <div className="mt-1 flex flex-col gap-4">
-        <Btn onClick={() => router.push("/coach")}>Потренировать {main ? phonemeLabel(main.phoneme) : ""}</Btn>
+        <div>
+          <Btn onClick={() => router.push("/coach")}>Потренировать {main ? phonemeLabel(main.phoneme) : ""}</Btn>
+          {hasType && <p className="mt-2 text-center text-[14px] font-bold text-white">Oki подстроит тренировку под твой Speaking Type</p>}
+        </div>
         <Btn variant="soft" size="md" onClick={() => router.push("/share")} icon={<Icon name="upload" className="size-6" />}>
           Поделиться
         </Btn>
