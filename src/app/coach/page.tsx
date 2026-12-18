@@ -65,7 +65,7 @@ export default function CoachPage() {
 
   function onFrame(d: Detection | null, now: number) {
     if (!d || !recording_.current) return;
-    frames.current.push({ t: (now - t0.current) / 1000, bs: d.bs, lips: d.lips });
+    frames.current.push({ t: (now - t0.current) / 1000, bs: d.bs, lips: d.lips, ...(d.mouth && { mouth: d.mouth }) });
   }
 
   async function recordAttempt() {
@@ -91,7 +91,7 @@ export default function CoachPage() {
         const a = await assessAttempt(wav, word, attempts.length + 1);
         const ph = a.words[0]?.phonemes.find((p) => p.ipa === main.phoneme) ?? a.words[0]?.phonemes[0];
         const sound = Math.round(ph?.score ?? a.words[0]?.score ?? 0);
-        const lip = ph ? scoreViseme(main.phoneme, framesIn(frames.current, ph.start, ph.end)) : null;
+        const lip = ph ? scoreViseme(main.phoneme, framesIn(frames.current, ph.start, ph.end), frames.current) : null;
         const attempt: CoachAttempt = { sound, lips: lip?.score, close: closeness(sound, lip?.score) };
         flow.set((s) => ({ coach: [...s.coach, attempt] }));
       } catch {

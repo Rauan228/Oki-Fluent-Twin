@@ -103,7 +103,7 @@ export default function AnalysisPage() {
             </div>
             <p className="mt-2 text-[16px] font-bold leading-snug text-ink">{f.hint}</p>
             <p className="mt-1 text-[13px] font-bold text-ink-soft">
-              Звук {f.soundScore}/100{f.lipScore !== undefined ? ` · губы ${f.lipScore}/100` : " · губы не видны"}
+              Звук {f.soundScore}/100{f.lipScore !== undefined ? ` · губы ${f.lipScore}/100` : f.phoneme === "θ" || f.phoneme === "ð" ? " · язык не разглядеть" : " · губы не видны"}
             </p>
           </div>
           <img src="/img/lips.webp" alt="" className="w-[92px] shrink-0" />

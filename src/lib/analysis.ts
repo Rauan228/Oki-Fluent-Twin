@@ -19,23 +19,31 @@ export function hintFor(phoneme: string, verdict: LipVerdict, heard?: string): s
       return `${heardPart}Для /w/ вытяни губы трубочкой, как в «у», и сразу раскрой.`;
     case "v":
       if (verdict === "rounded") return "Губы округлились — вышло похоже на /w/. Для /v/ прикуси нижнюю губу верхними зубами.";
+      if (verdict === "no-contact") return `${heardPart}Нижняя губа не касается верхних зубов. Для /v/ легко прижми её к зубам и тяни звук с голосом.`;
       return `${heardPart}Для /v/ нижняя губа касается верхних зубов, и звук идёт с голосом.`;
     case "θ":
-      return `${heardPart}Для /θ/ кончик языка между зубами, выдыхай без голоса. Язык камера не видит — смотри на звук.`;
-    case "ð":
-      return `${heardPart}Для /ð/ кончик языка между зубами, но с голосом. Язык камера не видит — смотри на звук.`;
+    case "ð": {
+      const voice = phoneme === "θ" ? "выдыхай без голоса" : "но с голосом";
+      if (verdict === "no-tongue") return `${heardPart}Язык не виден между зубами — выдвини кончик языка и ${phoneme === "θ" ? "выдохни без голоса" : "скажи с голосом"}.`;
+      if (verdict === "lip-teeth") return `${heardPart}Губа коснулась зубов — вышло /f/. Для ${phonemeLabel(phoneme)} губы свободны, кончик языка между зубами.`;
+      if (verdict === "closed") return `${heardPart}Рот закрыт — языку некуда выйти. Приоткрой рот и выдвини кончик языка между зубами.`;
+      return `${heardPart}Для ${phonemeLabel(phoneme)} кончик языка между зубами, ${voice}.`;
+    }
     default:
       return `${heardPart}Послушай двойника и повтори медленнее.`;
   }
 }
 
-/** 1–3 главные ошибки по целевым звукам; если ошибок нет — самый слабый звук. */
-export function buildFindings(assessment: Assessment, frames: LipFrame[]): Finding[] {
+/**
+ * 1–3 главные ошибки по целевым звукам; если ошибок нет — самый слабый звук.
+ * avOffset — сдвиг звука относительно кадров губ (src/lib/avsync.ts): кадры звука [s, e] — это [s − avOffset, e − avOffset].
+ */
+export function buildFindings(assessment: Assessment, frames: LipFrame[], avOffset = 0): Finding[] {
   const candidates: Finding[] = [];
   assessment.words.forEach((w, wordIndex) => {
     for (const p of w.phonemes) {
       if (!TARGET_PHONEMES.includes(p.ipa)) continue;
-      const lip = scoreViseme(p.ipa, framesIn(frames, p.start, p.end));
+      const lip = scoreViseme(p.ipa, framesIn(frames, p.start - avOffset, p.end - avOffset), frames);
       const verdict: LipVerdict = lip?.verdict ?? "unknown";
       candidates.push({
         phoneme: p.ipa,
