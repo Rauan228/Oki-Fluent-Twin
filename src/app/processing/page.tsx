@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TypeQuiz } from "@/components/type/TypeQuiz";
-import { Btn, Card, CircleCheck, Screen } from "@/components/ui";
+import { Btn, Card, CircleCheck, Icon, Screen } from "@/components/ui";
 import { useT } from "@/lib/client/lang";
 import { flow, useFlow } from "@/lib/client/store";
+import { voiceEngaged } from "@/lib/client/voiceAnswer";
 
 // Обработка: слушаем звуки → смотрим на губы → готовим двойника. В разбор уходим, не дожидаясь двойника.
 export default function ProcessingPage() {
@@ -15,6 +16,8 @@ export default function ProcessingPage() {
   const assess = useFlow((s) => s.assess);
   const twin = useFlow((s) => s.twin.status);
   const [lipsDone, setLipsDone] = useState(false);
+  // Разбор готов, пока человек отвечает голосом: не уводим посреди ответа, а показываем «Разбор готов».
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     if (!hasRecording) router.replace("/");
@@ -24,7 +27,10 @@ export default function ProcessingPage() {
     if (assess.status !== "done") return;
     // Губы считаются на клиенте мгновенно; короткая пауза, чтобы шаги читались по очереди.
     const a = setTimeout(() => setLipsDone(true), 700);
-    const b = setTimeout(() => router.push("/analysis"), 1500);
+    const b = setTimeout(() => {
+      if (voiceEngaged()) setHeld(true);
+      else router.push("/analysis");
+    }, 1500);
     return () => {
       clearTimeout(a);
       clearTimeout(b);
@@ -57,6 +63,22 @@ export default function ProcessingPage() {
           <div className="h-full rounded-full bg-orange transition-[width] duration-700" style={{ width: `${Math.max(8, progress * 100)}%` }} />
         </div>
       </Card>
+      {held && (
+        <div className="card pop px-5 py-4" data-testid="analysis-ready">
+          <div className="flex items-center gap-3" role="status" aria-live="polite">
+            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-good text-white">
+              <Icon name="check" className="size-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[19px] font-black leading-tight">{t.processing.ready}</p>
+              <p className="text-[14px] font-bold leading-snug text-ink-soft">{t.processing.readyHint}</p>
+            </div>
+          </div>
+          <Btn size="md" className="mt-3" onClick={() => router.push("/analysis")}>
+            {t.processing.openAnalysis}
+          </Btn>
+        </div>
+      )}
       {assess.status !== "error" && <TypeQuiz where="processing" />}
       {assess.status === "error" && (
         <Card className="bg-butter px-5 py-4 text-[16px] font-bold">

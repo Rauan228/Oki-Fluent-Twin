@@ -31,7 +31,7 @@ async function post<T>(url: string, init: RequestInit): Promise<T> {
   }
 }
 
-const postForm = <T>(url: string, form: FormData) => post<T>(url, { body: form });
+export const postForm = <T>(url: string, form: FormData) => post<T>(url, { body: form });
 const postJson = <T>(url: string, body: unknown) =>
   post<T>(url, { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 

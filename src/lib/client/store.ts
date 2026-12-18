@@ -13,6 +13,8 @@ import type {
   SpeakingType,
   TwinLang,
   TwinVoice,
+  TypeAxis,
+  VoiceAnswerSignal,
 } from "../types";
 
 // Состояние одной сессии в памяти вкладки. Медиа живут как object URL и не покидают браузер без нужды.
@@ -53,6 +55,17 @@ export function initialSignals(): TypeSignals {
   return { retakes: 0, twinPlays: 0, langsTried: [], coachListens: 0, reveal4: false };
 }
 
+/** Голосовой ответ опроса сейчас (src/lib/client/voiceAnswer.ts). В сторе, а не в компоненте: переживает смену экрана. */
+export interface QuizVoiceUi {
+  phase: "idle" | "starting" | "listening" | "recognising" | "matched" | "failed";
+  axis?: TypeAxis;
+  choice?: number;
+  heard?: string;
+  reason?: "silence" | "unclear" | "mic" | "error";
+  /** Вопрос, где показаны кнопки вместо голоса («Выбрать тапом» или после «не расслышали»). */
+  tapAxis?: TypeAxis;
+}
+
 export interface FlowState {
   mode: "live" | "demo";
   sessionId: string;
@@ -82,6 +95,9 @@ export interface FlowState {
   /** Ответы опроса Speaking Type — про человека, а не про запись: переживают перезапись. */
   quiz: QuizAnswers;
   quizSkipped: boolean;
+  /** Замеры голосовых ответов по вопросам — как и ответы, переживают перезапись. */
+  quizVoice: Partial<Record<TypeAxis, VoiceAnswerSignal>>;
+  quizVoiceUi: QuizVoiceUi;
   typeSignals: TypeSignals;
   speakingType?: SpeakingType;
 }
@@ -108,6 +124,8 @@ export function initialState(): FlowState {
     coach: [],
     quiz: {},
     quizSkipped: false,
+    quizVoice: {},
+    quizVoiceUi: { phase: "idle" },
     typeSignals: initialSignals(),
   };
 }
@@ -138,6 +156,8 @@ export const flow = {
       phraseId: prev.phraseId,
       integrations: prev.integrations,
       quiz: prev.quiz,
+      quizVoice: prev.quizVoice,
+      quizVoiceUi: prev.quizVoiceUi,
       quizSkipped: prev.quizSkipped,
       ...keep,
     };
