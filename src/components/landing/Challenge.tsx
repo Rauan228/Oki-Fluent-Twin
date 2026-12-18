@@ -68,7 +68,7 @@ export function Challenge({ onStart }: { onStart: () => void }) {
             >
               <div className="size-full rounded-[4.4cqw] bg-cream p-[2.2cqw] shadow-[0_1cqw_0_#d8c6ea,0_3cqw_5cqw_rgb(90_50_150/0.22)]">
                 <div className={`relative size-full overflow-hidden rounded-[3cqw] ${c.bg}`}>
-                  <img src={c.img} alt={c.alt} width={c.w} height={c.h} className="size-full object-cover" />
+                  <img src={c.img} alt={c.alt} width={c.w} height={c.h} loading="lazy" decoding="async" className="size-full object-cover" />
                   <span className="absolute left-[7%] top-[5%] rounded-full bg-cream px-[2.6cqw] py-[0.9cqw] text-[max(12px,4.2cqw)] font-extrabold leading-tight text-ink shadow-[0_0.5cqw_0_rgb(0_0_0/0.08)]">{c.label}</span>
                   <span className="absolute bottom-[3.5%] right-[7%] text-[max(12px,4.6cqw)] font-black text-white [text-shadow:0_0.3cqw_0.6cqw_rgb(0_0_0/0.18)]">Oki</span>
                 </div>
@@ -89,7 +89,7 @@ export function Challenge({ onStart }: { onStart: () => void }) {
       </div>
 
       {/* Лужайка с ромашками. */}
-      <img src="/img/landing/meadow.webp" alt="" aria-hidden width={1152} height={201} className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] w-full object-cover object-top sm:h-[170px] lg:h-[15vw]" />
+      <img src="/img/landing/meadow.webp" alt="" aria-hidden width={1152} height={201} loading="lazy" decoding="async" className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] w-full object-cover object-top sm:h-[170px] lg:h-[15vw]" />
     </section>
   );
 }

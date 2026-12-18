@@ -20,24 +20,34 @@ export function Hero({ onStart }: { onStart: () => void }) {
   const [stage, shown] = useReveal<HTMLDivElement>(0.25);
   const reduce = useReducedMotion();
 
-  // Лёгкий параллакс: облака быстрее, небо с лужайкой медленнее. Одна CSS-переменная, только пока экран в окне.
+  // Лёгкий параллакс: облака быстрее, небо с лужайкой медленнее. Пишем transform прямо слоям в rAF:
+  // CSS-переменная на секции пересчитывала бы стили всего героя на каждом кадре прокрутки.
   useEffect(() => {
     const el = root.current;
     if (!el || reduce) return;
+    const layers = [...el.querySelectorAll<HTMLElement>(".ld-par-slow, .ld-par-fast")].map((l) => ({ l, k: l.classList.contains("ld-par-fast") ? -0.22 : 0.1 }));
+    let height = el.offsetHeight;
+    const ro = new ResizeObserver(() => (height = el.offsetHeight));
+    ro.observe(el);
     let raf = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const y = window.scrollY;
-        if (y < el.offsetHeight * 1.3) el.style.setProperty("--sy", String(Math.round(y)));
-      });
+    let last = -1;
+    const apply = () => {
+      raf = 0;
+      const y = Math.round(window.scrollY);
+      if (y === last || (y >= height * 1.3 && last >= height * 1.3)) return;
+      last = y;
+      for (const { l, k } of layers) l.style.transform = `translate3d(0, ${(y * k).toFixed(1)}px, 0)`;
     };
-    onScroll();
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+    apply();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
       cancelAnimationFrame(raf);
-      el.style.removeProperty("--sy");
+      ro.disconnect();
+      for (const { l } of layers) l.style.removeProperty("transform");
     };
   }, [reduce]);
 
@@ -109,7 +119,7 @@ export function Hero({ onStart }: { onStart: () => void }) {
           className={`ld-scene ld-par-slow absolute left-[-72.02%] top-[-11.89%] w-[172.02%] [container-type:inline-size] lg:left-0 lg:top-0 lg:w-full ${shown ? "is-in" : ""}`}
         >
           <img src="/img/landing/hero-bg.webp" alt="" width={1672} height={941} className="block aspect-[1672/941] w-full" fetchPriority="high" />
-          <img src="/img/landing/hero-cat.webp" alt="" width={416} height={601} className="ld-lean absolute left-[43.24%] top-[24.02%] w-[24.88%]" />
+          <img src="/img/landing/hero-cat.webp" alt="" width={416} height={601} decoding="async" className="ld-lean absolute left-[43.24%] top-[24.02%] w-[24.88%]" />
           <div aria-hidden className="ld-glint absolute left-[69.74%] top-[16.47%] h-[63.23%] w-[20.75%] overflow-hidden" />
           <div aria-hidden className="ld-bubble absolute left-[67.45%] top-[25.9%] w-[10.6%]">
             <svg viewBox="0 0 176 150" className="block w-full overflow-visible drop-shadow-[0_0.25cqw_0_rgb(200_67_0/0.25)]">

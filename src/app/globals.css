@@ -163,12 +163,10 @@ body {
 
 /* ——— Лендинг (src/components/landing). Сцена проигрывается один раз, когда секция получает .is-in.
    Начальные состояния заданы только при no-preference: под reduced motion сразу видны конечные. ——— */
-/* Параллакс: --sy пишет Hero при прокрутке. */
-.ld-par-slow {
-  transform: translate3d(0, calc(var(--sy, 0) * 0.1px), 0);
-}
+/* Параллакс: transform пишет Hero при прокрутке; свой слой только у этих элементов. */
+.ld-par-slow,
 .ld-par-fast {
-  transform: translate3d(0, calc(var(--sy, 0) * -0.22px), 0);
+  will-change: transform;
 }
 
 /* 1. Зеркало: кот наклоняется, по стеклу идёт блик, отражение отвечает «Wow!». */

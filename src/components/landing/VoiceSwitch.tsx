@@ -107,12 +107,12 @@ export function VoiceSwitch() {
               const on = playing === c.side;
               return (
                 <div key={c.side} ref={(el) => void (cards.current[c.side] = el)} className={`ld-rise relative overflow-hidden rounded-[26px] ${c.bg} lg:rounded-[clamp(26px,2.2vw,40px)]`} style={{ "--d": `${i * 0.12}s` } as CSSProperties}>
-                  <img src={c.img} alt={c.alt} width={c.w} height={c.h} className="block aspect-[598/354] w-full object-cover object-top" />
+                  <img src={c.img} alt={c.alt} width={c.w} height={c.h} loading="lazy" decoding="async" className="block aspect-[598/354] w-full object-cover object-top" />
                   <span className="absolute left-[4%] top-[6%] rounded-full bg-cream px-4 py-1.5 text-[15px] font-extrabold text-ink shadow-[0_3px_0_rgb(0_0_0/0.08)] lg:px-[1.4vw] lg:text-[clamp(15px,1.35vw,24px)]">{c.label}</span>
                   <audio
                     ref={(el) => void (audio.current[c.side] = el)}
                     src={c.src}
-                    preload="metadata"
+                    preload="none"
                     onPlay={() => setPlaying(c.side)}
                     onPause={() => setPlaying((s) => (s === c.side ? null : s))}
                     onEnded={() => setProgress((q) => ({ ...q, [c.side]: 1 }))}

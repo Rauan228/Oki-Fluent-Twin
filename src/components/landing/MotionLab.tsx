@@ -91,7 +91,7 @@ export function MotionLab() {
           className={`ld-scene mx-auto w-full max-w-[560px] rounded-[34px] bg-cream p-2.5 shadow-[0_8px_0_#e8d7c0,0_24px_48px_rgb(120_70_20/0.14)] sm:p-4 lg:order-1 lg:max-w-none lg:rounded-[clamp(34px,3.4vw,56px)] lg:p-[1.9vw] ${shown ? "is-in" : ""}`}
         >
           <div className="relative overflow-hidden rounded-[24px] border-[3px] border-ink/85 bg-[#62d4b4] [container-type:inline-size] lg:rounded-[clamp(24px,2.4vw,40px)]">
-            <img src="/img/landing/lab-cat.webp" alt="Кот Oki в кадре камеры: Oki отмечает точки вокруг губ" width={788} height={583} className="block aspect-[788/583] w-full" />
+            <img src="/img/landing/lab-cat.webp" alt="Кот Oki в кадре камеры: Oki отмечает точки вокруг губ" width={788} height={583} loading="lazy" decoding="async" className="block aspect-[788/583] w-full" />
 
             {/* Уголки видоискателя. */}
             {(["left-[3%] top-[4%] border-l-[3px] border-t-[3px] rounded-tl-[3cqw]", "right-[3%] top-[4%] border-r-[3px] border-t-[3px] rounded-tr-[3cqw]", "bottom-[4%] left-[3%] border-b-[3px] border-l-[3px] rounded-bl-[3cqw]", "bottom-[4%] right-[3%] border-b-[3px] border-r-[3px] rounded-br-[3cqw]"] as const).map((c) => (
