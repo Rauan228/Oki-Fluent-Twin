@@ -127,8 +127,44 @@ export interface Challenge {
   hardPhoneme: string;
   accentDna?: AccentDna;
   preview?: string;
+  /** Код Speaking Type автора: «FMB» или «FMBH». Нет — ссылка старая или тип выключен. */
+  speakingType?: string;
   createdAt: number;
 }
+
+// --- Speaking Type (docs/LEARNING-TYPE.md) ---
+
+export type TypeAxis = "tempo" | "mouth" | "start" | "tone";
+export type TypeLetter = "F" | "P" | "A" | "M" | "B" | "C" | "H" | "S";
+export type TypeStrength = "clear" | "lean" | "edge";
+export type TypeBadge = "melomane" | "polyglot" | "grit" | "voice";
+
+export interface AxisResult {
+  axis: TypeAxis;
+  letter: TypeLetter;
+  /** 0–1, 1 — первый полюс (F, A, B, H). */
+  value: number;
+  strength: TypeStrength;
+  /** Вклад источников до смешивания; нет поля — источника не было. */
+  parts: { rec?: number; quiz?: number; behavior?: number };
+  /** Улики для «Почему так», уже на русском. */
+  evidence: string[];
+  /** Самоощущение и замер расходятся на ≥ 0.5 — строка «ты думаешь / запись показала». */
+  gap?: string;
+}
+
+export interface SpeakingType {
+  /** «FMB» до раскрытия четвёртой буквы, «FMBH» после. */
+  code: string;
+  partial: boolean;
+  axes: AxisResult[];
+  /** Значки (не оси), не больше двух, текст уже готов. */
+  badges: { id: TypeBadge; text: string }[];
+  version: 1;
+}
+
+/** Ответы опроса: 0–1 по оси, нет поля — вопрос пропущен или ещё не задан. */
+export type QuizAnswers = Partial<Record<TypeAxis, number>>;
 
 export interface Integrations {
   assess: "azure" | "openai" | null;

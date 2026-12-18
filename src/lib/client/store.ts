@@ -9,6 +9,8 @@ import type {
   Integrations,
   LipFrame,
   PhraseId,
+  QuizAnswers,
+  SpeakingType,
   TwinLang,
   TwinVoice,
 } from "../types";
@@ -32,6 +34,23 @@ export interface CoachAttempt {
   sound: number;
   lips?: number;
   close: number;
+}
+
+/** Сигналы поведения для Speaking Type (docs/LEARNING-TYPE.md §4.1). */
+export interface TypeSignals {
+  retakes: number;
+  /** Средняя громкость записи 0–1 (toWavs). */
+  level?: number;
+  twinPlays: number;
+  langsTried: TwinLang[];
+  coachListens: number;
+  toneOverride?: "H" | "S";
+  /** Четвёртая буква открыта: после коуча или на шеринге. */
+  reveal4: boolean;
+}
+
+export function initialSignals(): TypeSignals {
+  return { retakes: 0, twinPlays: 0, langsTried: [], coachListens: 0, reveal4: false };
 }
 
 export interface FlowState {
@@ -60,6 +79,11 @@ export interface FlowState {
   /** Языки двойника, для которых в демо-наборе есть записанный файл. */
   demoLangs?: string[];
   clip?: { url: string; blob: Blob; mime: string; poster: string };
+  /** Ответы опроса Speaking Type — про человека, а не про запись: переживают перезапись. */
+  quiz: QuizAnswers;
+  quizSkipped: boolean;
+  typeSignals: TypeSignals;
+  speakingType?: SpeakingType;
 }
 
 function newSessionId() {
@@ -82,6 +106,9 @@ export function initialState(): FlowState {
     langs: {},
     wordAudio: {},
     coach: [],
+    quiz: {},
+    quizSkipped: false,
+    typeSignals: initialSignals(),
   };
 }
 
@@ -110,6 +137,8 @@ export const flow = {
       challenge: prev.challenge,
       phraseId: prev.phraseId,
       integrations: prev.integrations,
+      quiz: prev.quiz,
+      quizSkipped: prev.quizSkipped,
       ...keep,
     };
     listeners.forEach((l) => l());
