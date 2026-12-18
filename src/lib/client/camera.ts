@@ -1,7 +1,7 @@
 "use client";
 
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
-import { BLENDSHAPE_KEYS, type BlendshapeKey, type LipFrame } from "../types";
+import { createMouthProbe, extractLipFrame, LIPS_INNER, LIPS_OUTER, type Detection, type MouthProbe } from "../lipFeatures";
 
 // Камера, микрофон и трекинг губ. Поток запрашивается один раз после согласия и переиспользуется.
 
@@ -94,27 +94,15 @@ export function loadLandmarker(): Promise<FaceLandmarker> {
   return landmarker;
 }
 
-// Внешний и внутренний контур губ (индексы сетки MediaPipe Face Mesh).
-export const LIPS_OUTER = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
-export const LIPS_INNER = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
-const LIP_IDS = [...LIPS_OUTER, ...LIPS_INNER];
+export { LIPS_INNER, LIPS_OUTER, type Detection } from "../lipFeatures";
 
-export interface Detection {
-  bs: LipFrame["bs"];
-  lips: number[];
-}
+let probe: MouthProbe | null | undefined;
 
+/** Трекинг кадра. Признаки считает общий модуль lipFeatures — тот же код гоняет стенд scripts/lips. */
 export function detect(lm: FaceLandmarker, video: HTMLVideoElement, ts: number): Detection | null {
   const res = lm.detectForVideo(video, ts);
-  const face = res.faceLandmarks?.[0];
-  if (!face) return null;
-  const lips: number[] = [];
-  for (const i of LIP_IDS) lips.push(+face[i].x.toFixed(4), +face[i].y.toFixed(4));
-  const bs: LipFrame["bs"] = {};
-  for (const c of res.faceBlendshapes?.[0]?.categories ?? []) {
-    if ((BLENDSHAPE_KEYS as readonly string[]).includes(c.categoryName)) bs[c.categoryName as BlendshapeKey] = +c.score.toFixed(3);
-  }
-  return { bs, lips };
+  if (probe === undefined) probe = createMouthProbe();
+  return extractLipFrame(res, { image: video, width: video.videoWidth, height: video.videoHeight, probe });
 }
 
 /** Рисует контур губ. Координаты нормализованы к кадру видео; fit — как видео вписано в canvas (object-cover). */

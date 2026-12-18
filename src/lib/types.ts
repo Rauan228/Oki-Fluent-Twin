@@ -54,9 +54,42 @@ export interface LipFrame {
   bs: Partial<Record<BlendshapeKey, number>>;
   /** Точки внешнего и внутреннего контура губ, нормализованные [x0,y0,x1,y1,...]. */
   lips?: number[];
+  /** Пиксели внутри рта (src/lib/lipFeatures.ts). Нет поля — оценка только по blendshapes и контуру. */
+  mouth?: MouthPixels;
 }
 
-export type LipVerdict = "ok" | "lip-teeth" | "rounded" | "closed" | "too-open" | "unknown";
+/**
+ * Что видно в просвете рта — внутри внутреннего контура губ. Доли 0–1 от площади просвета.
+ * Цвет классов относительный: «тёмное» темнее губ, «зубы» светлее губ и не красные, «язык» красный, как губы.
+ */
+export interface MouthPixels {
+  /** Площадь просвета в пикселях вырезки шириной 64 (0 — рот закрыт). */
+  n: number;
+  tongue: number;
+  teeth: number;
+  dark: number;
+  /** Доля зубов в верхней половине просвета — верхние зубы над нижней губой (/v/). */
+  teethTop: number;
+  /** Доля языка в центре просвета (средние 60 % ширины, без каймы у края) — кончик языка между зубами (/θ ð/). */
+  tongueMid: number;
+  /** Доля центральных столбцов просвета, где сверху вниз: зубы → сразу язык, без тёмной полости между ними (/θ ð/). */
+  tongueTip: number;
+  /** Ширина рта в пикселях исходного кадра — хватает ли разрешения. */
+  px: number;
+  /** Яркость губ 0–1 — хватает ли света. */
+  lum: number;
+  /** Насколько губы краснее кожи (×10) — можно ли верить относительному цвету. */
+  contrast: number;
+  /** Яркость кожи 0–1. */
+  skin: number;
+}
+
+/**
+ * ok — визема верная; lip-teeth — губа у зубов (на /w/ вышло /v/, на /θ/ — /f/); rounded — губы округлены (на /v/ вышло /w/);
+ * no-contact — на /v/ губа не дошла до зубов; no-tongue — на /θ ð/ язык не виден между зубами; closed — рот закрыт;
+ * unknown — не разглядели (мало кадров, мелко, темно).
+ */
+export type LipVerdict = "ok" | "lip-teeth" | "rounded" | "no-contact" | "no-tongue" | "closed" | "too-open" | "unknown";
 
 export interface Finding {
   phoneme: string;
