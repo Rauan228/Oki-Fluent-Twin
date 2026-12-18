@@ -10,6 +10,15 @@ import { env } from "./env";
 
 const API = "https://api.openai.com/v1";
 
+// $ за 1M токенов вход/выход. Ключ проекта не видит usage API, поэтому расход пишем в лог сами:
+// строки «[cost] {...}» суммирует deploy/monitor.py. Модели без цены логируются только токенами.
+const PRICES: Record<string, [number, number]> = { "gpt-6.3-astra": [8, 40] };
+const WHISPER_PER_MIN = 0.006;
+
+function logCost(model: string, usd: number | null, extra: object) {
+  console.info(`[cost] ${JSON.stringify({ model, usd: usd === null ? null : +usd.toFixed(5), ...extra })}`);
+}
+
 export interface AudioPart {
   data: Buffer;
   mime: string;
@@ -32,7 +41,15 @@ async function responsesJson<T>(model: string, content: unknown[], name: string,
     signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const data = (await res.json()) as { output?: { type: string; content?: { type: string; text?: string }[] }[] };
+  const data = (await res.json()) as {
+    usage?: { input_tokens: number; output_tokens: number };
+    output?: { type: string; content?: { type: string; text?: string }[] }[];
+  };
+  if (data.usage) {
+    const price = PRICES[model];
+    const { input_tokens: inp, output_tokens: out } = data.usage;
+    logCost(model, price ? (inp * price[0] + out * price[1]) / 1e6 : null, { name, in: inp, out });
+  }
   const part = data.output?.find((o) => o.type === "message")?.content?.find((c) => c.type === "output_text");
   if (!part?.text) throw new Error("OpenAI: empty or refused response");
   return JSON.parse(part.text) as T;
@@ -55,7 +72,9 @@ export async function transcribeWords(audio: AudioPart, prompt: string): Promise
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new Error(`whisper ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return ((await res.json()) as { words?: { word: string; start: number; end: number }[] }).words ?? [];
+  const data = (await res.json()) as { duration?: number; words?: { word: string; start: number; end: number }[] };
+  logCost("whisper-1", ((data.duration ?? 0) / 60) * WHISPER_PER_MIN, { sec: data.duration });
+  return data.words ?? [];
 }
 
 /**
