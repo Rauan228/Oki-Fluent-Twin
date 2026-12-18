@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/lib/client/lang";
 import { flow } from "@/lib/client/store";
 import type { DemoManifest } from "@/lib/client/demo";
 
 // Только в dev: сохраняет текущий живой прогон как набор для «Посмотреть на примере» (public/demo/).
 export function DevDemoExport() {
+  const t = useT();
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
 
   const run = async () => {
@@ -57,7 +59,7 @@ export function DevDemoExport() {
 
   return (
     <button onClick={run} className="rounded-2xl border-2 border-dashed border-white/70 px-4 py-3 text-[14px] font-bold text-white">
-      {state === "busy" ? "Сохраняем…" : state === "done" ? "Файлы скачаны — положи их в public/demo/" : "DEV: сохранить этот прогон как демо-набор"}
+      {state === "busy" ? t.dev.saving : state === "done" ? t.dev.saved : t.dev.export}
     </button>
   );
 }

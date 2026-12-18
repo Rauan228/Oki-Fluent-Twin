@@ -6,8 +6,10 @@ import { TypeCard } from "@/components/type/TypeCard";
 import { TypeQuiz, useQuizPending } from "@/components/type/TypeQuiz";
 import { Btn, Card, Icon, MockBadge, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { PlayButton, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
+import { rich, useLang } from "@/lib/client/lang";
 import { useFlow } from "@/lib/client/store";
-import { phonemeLabel, wordTone } from "@/lib/analysis";
+import { hintFor, phonemeLabel, wordTone } from "@/lib/analysis";
+import { dict, localizeDna } from "@/lib/i18n";
 import type { Finding } from "@/lib/types";
 
 const TONE = {
@@ -18,11 +20,13 @@ const TONE = {
 
 export default function AnalysisPage() {
   const router = useRouter();
+  const lang = useLang();
+  const tr = dict(lang);
   const mode = useFlow((s) => s.mode);
   const recording = useFlow((s) => s.recording);
   const assess = useFlow((s) => s.assess);
   const findings = useFlow((s) => s.findings);
-  const dna = useFlow((s) => s.dna);
+  const dnaState = useFlow((s) => s.dna);
   const twin = useFlow((s) => s.twin);
   const challenge = useFlow((s) => s.challenge);
   const speakingType = useFlow((s) => s.speakingType);
@@ -38,6 +42,7 @@ export default function AnalysisPage() {
   }, [recording, assess.status, router]);
 
   if (!recording || !assess.data) return null;
+  const dna = { ...dnaState, data: dnaState.data && localizeDna(dnaState.data, lang) };
   const words = assess.data.words;
   const errors = findings.filter((f) => f.soundScore < 60).map((f) => [f.start, f.end] as [number, number]);
 
@@ -57,7 +62,7 @@ export default function AnalysisPage() {
   };
 
   return (
-    <Screen back="/record" title="Разбор произношения" badge={mode === "demo" ? <DemoBadge /> : assess.data.mock ? <MockBadge>нет ключа оценщика, оценки примерные</MockBadge> : undefined}>
+    <Screen back="/record" title={tr.analysis.title} badge={mode === "demo" ? <DemoBadge /> : assess.data.mock ? <MockBadge>{tr.analysis.mockAssess}</MockBadge> : undefined}>
       <div className="media-frame">
         <VideoStage
           ref={stage}
@@ -102,12 +107,13 @@ export default function AnalysisPage() {
             <div className="flex items-center gap-3">
               <span className="shrink-0 whitespace-nowrap rounded-2xl bg-orange px-3 py-1 text-[22px] font-black text-white">{phonemeLabel(f.phoneme)}</span>
               <span className="text-[19px] font-extrabold leading-tight">
-                Звук {phonemeLabel(f.phoneme)} в слове <span lang="en">{f.word.replace(/[^A-Za-z']/g, "")}</span>
+                {rich(tr.analysis.soundInWord, { sound: phonemeLabel(f.phoneme), word: <span lang="en">{f.word.replace(/[^A-Za-z']/g, "")}</span> })}
               </span>
             </div>
-            <p className="mt-2 text-[16px] font-bold leading-snug text-ink">{f.hint}</p>
+            <p className="mt-2 text-[16px] font-bold leading-snug text-ink">{hintFor(f.phoneme, f.lipVerdict, f.heard, lang)}</p>
             <p className="mt-1 text-[13px] font-bold text-ink-soft">
-              Звук {f.soundScore}/100{f.lipScore !== undefined ? ` · губы ${f.lipScore}/100` : f.phoneme === "θ" || f.phoneme === "ð" ? " · язык не разглядеть" : " · губы не видны"}
+              {tr.analysis.soundScore(f.soundScore)}
+              {f.lipScore !== undefined ? tr.analysis.lipScore(f.lipScore) : f.phoneme === "θ" || f.phoneme === "ð" ? tr.analysis.tongueHidden : tr.analysis.lipsHidden}
             </p>
           </div>
           <img src="/img/lips.webp" alt="" className="w-[92px] shrink-0" />
@@ -117,22 +123,22 @@ export default function AnalysisPage() {
       <div className="card border-2 border-lilac px-5 py-4">
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-lilac px-4 py-1 text-[19px] font-extrabold">Accent DNA</span>
-          {dna.data?.mock && <MockBadge>нет ключа ИИ</MockBadge>}
+          {dna.data?.mock && <MockBadge>{tr.analysis.mockDna}</MockBadge>}
         </div>
         {dna.data ? (
           <div className="mt-2 text-[19px] font-extrabold leading-snug">
             <p>{dna.data.regions.map((r) => `${r.name} ${r.pct}%`).join(" · ")}</p>
-            <p>Главный вызов — {dna.data.enemy}</p>
+            <p>{tr.analysis.enemy(dna.data.enemy)}</p>
             <p>{dna.data.joke}</p>
           </div>
         ) : dna.status === "error" ? (
-          <p className="mt-2 text-[16px] font-bold">Карточка не загрузилась — разбор от этого не зависит.</p>
+          <p className="mt-2 text-[16px] font-bold">{tr.analysis.dnaFailed}</p>
         ) : (
           <p className="mt-2 flex items-center gap-2 text-[16px] font-bold text-ink-soft">
-            <Spinner /> Угадываем акцент…
+            <Spinner /> {tr.analysis.dnaLoading}
           </p>
         )}
-        <p className="mt-1 text-[13px] font-semibold text-ink-soft">Развлекательная оценка</p>
+        <p className="mt-1 text-[13px] font-semibold text-ink-soft">{tr.common.forFun}</p>
       </div>
 
       {/* Speaking Type: опрос занимает паузу, пока готовится голос двойника, потом — карточка типа. */}
@@ -141,21 +147,21 @@ export default function AnalysisPage() {
       <div className="mt-2 flex flex-col gap-3">
         {twin.status === "done" ? (
           <Btn onClick={() => router.push("/twin")} icon={<Icon name="mic" className="size-7" />}>
-            Услышать двойника
+            {tr.analysis.hearTwin}
           </Btn>
         ) : twin.status === "error" ? (
           <>
-            <Card className="bg-butter px-5 py-3 text-[15px] font-bold">Голос двойника не получился. Можно потренироваться по разбору.</Card>
-            <Btn onClick={() => router.push("/coach")}>Потренироваться</Btn>
+            <Card className="bg-butter px-5 py-3 text-[15px] font-bold">{tr.analysis.twinFailed}</Card>
+            <Btn onClick={() => router.push("/coach")}>{tr.analysis.practice}</Btn>
           </>
         ) : (
           <Btn disabled icon={<Spinner className="size-7" />}>
-            Готовим голос двойника
+            {tr.analysis.twinPending}
           </Btn>
         )}
         {challenge && (
           <Btn variant="soft" size="md" onClick={() => router.push(`/c/${challenge.id}/result`)}>
-            Сравнить с {challenge.name}
+            {tr.analysis.compareWith(challenge.name)}
           </Btn>
         )}
       </div>

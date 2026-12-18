@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from "react";
 import { coverFit, drawLips } from "@/lib/client/camera";
+import { useT } from "@/lib/client/lang";
 import { useFlow } from "@/lib/client/store";
 import type { LipFrame } from "@/lib/types";
 
@@ -179,10 +180,11 @@ function nearest(frames: LipFrame[], t: number): LipFrame | undefined {
 }
 
 export function PlayButton({ playing, onClick, className = "" }: { playing: boolean; onClick: () => void; className?: string }) {
+  const t = useT();
   return (
     <button
       onClick={onClick}
-      aria-label={playing ? "Пауза" : "Смотреть"}
+      aria-label={playing ? t.common.pause : t.common.play}
       className={`grid size-[72px] place-items-center rounded-full bg-cream text-orange shadow-[0_5px_0_#dccbb5,0_10px_20px_rgb(0_0_0/0.15)] active:translate-y-0.5 ${className}`}
     >
       <svg viewBox="0 0 24 24" className="size-9" aria-hidden>

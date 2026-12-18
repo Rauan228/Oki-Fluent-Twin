@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { coverFit, drawLips, getAudioContext, lipsCenter, loadTracker, type Detection } from "@/lib/client/camera";
+import { useT } from "@/lib/client/lang";
 import { ghostShape } from "@/lib/visemes";
 
 /**
@@ -26,6 +27,7 @@ export function LiveCamera({
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cb = useRef({ onFrame, onLevel, ghost });
+  const t = useT();
   const [status, setStatus] = useState<"loading" | "ready" | "noface" | "error">("loading");
 
   useEffect(() => {
@@ -154,9 +156,9 @@ export function LiveCamera({
       <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 size-full" />
       {status !== "ready" && (
         <div className="absolute inset-x-3 top-3 rounded-full bg-ink/70 px-3 py-1.5 text-center text-[14px] font-bold text-white">
-          {status === "loading" && "Включаем трекинг губ…"}
-          {status === "noface" && "Не видим лицо — подвинься ближе к камере"}
-          {status === "error" && "Трекинг губ недоступен на этом устройстве — разбор будет только по звуку"}
+          {status === "loading" && t.camera.loading}
+          {status === "noface" && t.camera.noFace}
+          {status === "error" && t.camera.error}
         </div>
       )}
       {children}

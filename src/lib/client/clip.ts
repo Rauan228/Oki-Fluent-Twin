@@ -21,7 +21,18 @@ export interface ClipInput {
   siteUrl: string;
   /** Speaking Type для финального кадра: «Я — Рэпер · FMBH. А ты кто?». */
   typeTag?: { code: string; name: string };
+  /** Подписи кадров на языке интерфейса (словарь clip + «До»/«После»). */
+  text: ClipText;
   onProgress?: (p: number) => void;
+}
+
+export interface ClipText {
+  before: string;
+  after: string;
+  /** Финальный кадр без типа — две строки. */
+  endTitle: string[];
+  typeLine: (name: string) => string;
+  typeAsk: string;
 }
 
 export interface ClipResult {
@@ -142,7 +153,7 @@ function fitFont(g: CanvasRenderingContext2D, text: string, weight: number, size
   } while (g.measureText(text).width > maxW && s > 24);
 }
 
-function drawEnd(g: CanvasRenderingContext2D, art: HTMLImageElement | null, site: string, typeTag?: ClipInput["typeTag"]) {
+function drawEnd(g: CanvasRenderingContext2D, art: HTMLImageElement | null, site: string, text: ClipText, typeTag?: ClipInput["typeTag"]) {
   const grad = g.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0, "#1a9ff0");
   grad.addColorStop(1, "#7fd0fb");
@@ -161,15 +172,15 @@ function drawEnd(g: CanvasRenderingContext2D, art: HTMLImageElement | null, site
     g.fillStyle = INK;
     g.textAlign = "center";
     g.textBaseline = "top";
-    const line = `Я — ${typeTag.name}`;
+    const line = text.typeLine(typeTag.name);
     fitFont(g, line, 900, 58, W - 180);
     g.fillText(line, W / 2, 262);
     pill(g, typeTag.code, W / 2, 342, 44, "#ff6a0a", "#fff", "center");
     g.fillStyle = INK;
     g.textAlign = "center";
     g.textBaseline = "top";
-    fitFont(g, "А ты кто? Услышь своего двойника", 800, 34, W - 180);
-    g.fillText("А ты кто? Услышь своего двойника", W / 2, 448);
+    fitFont(g, text.typeAsk, 800, 34, W - 180);
+    g.fillText(text.typeAsk, W / 2, 448);
     pill(g, site, W / 2, 560, 36, CREAM, INK, "center");
     return;
   }
@@ -177,11 +188,12 @@ function drawEnd(g: CanvasRenderingContext2D, art: HTMLImageElement | null, site
   roundRect(g, 60, 250, W - 120, 220, 50);
   g.fill();
   g.fillStyle = INK;
-  g.font = "900 62px Nunito, ui-rounded, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "top";
-  g.fillText("Услышь своего", W / 2, 290);
-  g.fillText("двойника", W / 2, 362);
+  // Длина строк зависит от языка: шрифт подбираем по самой длинной.
+  const longest = text.endTitle.reduce((a, b) => (b.length > a.length ? b : a), "");
+  fitFont(g, longest, 900, 62, W - 180);
+  text.endTitle.slice(0, 2).forEach((l, i) => g.fillText(l, W / 2, 290 + i * 72));
   pill(g, site, W / 2, 510, 36, CREAM, INK, "center");
 }
 
@@ -248,12 +260,12 @@ export async function composeClip(input: ClipInput): Promise<ClipResult> {
   const progress = () => input.onProgress?.(Math.min(0.99, (performance.now() - started) / 1000 / total));
 
   // Первый кадр до старта записи — чтобы ролик не начинался с чёрного.
-  drawPanel(g, orig, "До", input.subtitle, false, input.mirror, "#87e0db");
+  drawPanel(g, orig, input.text.before, input.subtitle, false, input.mirror, "#87e0db");
   let poster = "";
   rec.start(250);
 
   await playUntil(orig, o0, o1, () => {
-    drawPanel(g, orig, "До", input.subtitle, false, input.mirror, "#87e0db");
+    drawPanel(g, orig, input.text.before, input.subtitle, false, input.mirror, "#87e0db");
     if (!poster && orig.currentTime > (o0 + o1) / 2) poster = posterOf(orig, input.mirror);
     progress();
   });
@@ -261,7 +273,7 @@ export async function composeClip(input: ClipInput): Promise<ClipResult> {
   if (twinVideo) {
     const [t0, t1] = input.twinRange ?? [0, twinVideo.duration];
     await playUntil(twinVideo, t0, t1, () => {
-      drawPanel(g, twinVideo!, "После", input.subtitle, true, input.mirror, "#fde48d");
+      drawPanel(g, twinVideo!, input.text.after, input.subtitle, true, input.mirror, "#fde48d");
       progress();
     });
   } else {
@@ -271,7 +283,7 @@ export async function composeClip(input: ClipInput): Promise<ClipResult> {
     void orig.play();
     await playUntil(twinAudio!, t0, t1, () => {
       if (orig.currentTime >= o1) orig.currentTime = o0;
-      drawPanel(g, orig, "После", input.subtitle, true, input.mirror, "#fde48d");
+      drawPanel(g, orig, input.text.after, input.subtitle, true, input.mirror, "#fde48d");
       progress();
     });
     orig.pause();
@@ -280,7 +292,7 @@ export async function composeClip(input: ClipInput): Promise<ClipResult> {
   const endStart = performance.now();
   await new Promise<void>((resolve) => {
     const tick = () => {
-      drawEnd(g, art, input.siteUrl, input.typeTag);
+      drawEnd(g, art, input.siteUrl, input.text, input.typeTag);
       progress();
       if (performance.now() - endStart > 2500) resolve();
       else requestAnimationFrame(tick);

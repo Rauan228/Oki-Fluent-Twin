@@ -1,3 +1,5 @@
+import type { Lang } from "./i18n";
+
 // Общие типы клиента и сервера. Время везде в секундах от начала записи.
 
 export type PhraseId = "wv" | "th";
@@ -33,6 +35,8 @@ export interface AccentDna {
   enemy: string;
   joke: string;
   mock?: boolean;
+  /** Язык, на котором написана карточка. Нет поля — русский (старые ответы и пример). */
+  lang?: Lang;
 }
 
 export const BLENDSHAPE_KEYS = [
@@ -101,6 +105,7 @@ export interface Finding {
   heard?: string;
   lipScore?: number;
   lipVerdict: LipVerdict;
+  /** Подсказка на языке момента разбора; экран показывает hintFor() на текущем языке. */
   hint: string;
 }
 
@@ -147,7 +152,7 @@ export interface AxisResult {
   strength: TypeStrength;
   /** Вклад источников до смешивания; нет поля — источника не было. */
   parts: { rec?: number; quiz?: number; behavior?: number };
-  /** Улики для «Почему так», уже на русском. */
+  /** Улики для «Почему так», уже на языке интерфейса (пересчитываются при смене языка). */
   evidence: string[];
   /** Самоощущение и замер расходятся на ≥ 0.5 — строка «ты думаешь / запись показала». */
   gap?: string;
@@ -158,7 +163,7 @@ export interface SpeakingType {
   code: string;
   partial: boolean;
   axes: AxisResult[];
-  /** Значки (не оси), не больше двух, текст уже готов. */
+  /** Значки (не оси), не больше двух, текст уже готов на языке интерфейса. */
   badges: { id: TypeBadge; text: string }[];
   version: 1;
 }

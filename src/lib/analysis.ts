@@ -1,3 +1,4 @@
+import { dict, type Lang } from "./i18n";
 import { TARGET_PHONEMES } from "./phrases";
 import type { Assessment, Finding, LipFrame, LipVerdict } from "./types";
 import { framesIn, scoreViseme } from "./visemes";
@@ -11,27 +12,29 @@ export function phonemeLabel(ipa: string): string {
   return SOUND_NAMES[ipa] ?? `/${ipa}/`;
 }
 
-export function hintFor(phoneme: string, verdict: LipVerdict, heard?: string): string {
-  const heardPart = heard && heard !== phoneme ? `Вышло /${heard}/. ` : "";
+/** Подсказка по звуку и вердикту губ на языке интерфейса. Экран зовёт её при показе: смена языка не пересчитывает разбор. */
+export function hintFor(phoneme: string, verdict: LipVerdict, heard: string | undefined, lang: Lang): string {
+  const t = dict(lang).hints;
+  const heardPart = heard && heard !== phoneme ? t.heard(heard) : "";
   switch (phoneme) {
     case "w":
       // Модель видит «не округлил, нижняя губа поджата», а касание зубов прямо не меряет — формулируем так.
-      if (verdict === "lip-teeth") return "Губы остались плоскими, без трубочки — поэтому выходит похоже на /v/. Вытяни губы вперёд, как в «у».";
-      return `${heardPart}Для /w/ вытяни губы трубочкой, как в «у», и сразу раскрой.`;
+      if (verdict === "lip-teeth") return t.wLipTeeth;
+      return heardPart + t.w;
     case "v":
-      if (verdict === "rounded") return "Губы округлились — вышло похоже на /w/. Для /v/ прикуси нижнюю губу верхними зубами.";
-      if (verdict === "no-contact") return `${heardPart}Нижняя губа не касается верхних зубов. Для /v/ легко прижми её к зубам и тяни звук с голосом.`;
-      return `${heardPart}Для /v/ нижняя губа касается верхних зубов, и звук идёт с голосом.`;
+      if (verdict === "rounded") return t.vRounded;
+      if (verdict === "no-contact") return heardPart + t.vNoContact;
+      return heardPart + t.v;
     case "θ":
     case "ð": {
-      const voice = phoneme === "θ" ? "выдыхай без голоса" : "но с голосом";
-      if (verdict === "no-tongue") return `${heardPart}Язык не виден между зубами — выдвини кончик языка и ${phoneme === "θ" ? "выдохни без голоса" : "скажи с голосом"}.`;
-      if (verdict === "lip-teeth") return `${heardPart}Губа коснулась зубов — вышло /f/. Для ${phonemeLabel(phoneme)} губы свободны, кончик языка между зубами.`;
-      if (verdict === "closed") return `${heardPart}Рот закрыт — языку некуда выйти. Приоткрой рот и выдвини кончик языка между зубами.`;
-      return `${heardPart}Для ${phonemeLabel(phoneme)} кончик языка между зубами, ${voice}.`;
+      const voiced = phoneme === "ð";
+      if (verdict === "no-tongue") return heardPart + t.thNoTongue(voiced);
+      if (verdict === "lip-teeth") return heardPart + t.thLipTeeth(phonemeLabel(phoneme));
+      if (verdict === "closed") return heardPart + t.thClosed;
+      return heardPart + t.th(phonemeLabel(phoneme), voiced);
     }
     default:
-      return `${heardPart}Послушай двойника и повтори медленнее.`;
+      return heardPart + t.other;
   }
 }
 
@@ -39,7 +42,7 @@ export function hintFor(phoneme: string, verdict: LipVerdict, heard?: string): s
  * 1–3 главные ошибки по целевым звукам; если ошибок нет — самый слабый звук.
  * avOffset — сдвиг звука относительно кадров губ (src/lib/avsync.ts): кадры звука [s, e] — это [s − avOffset, e − avOffset].
  */
-export function buildFindings(assessment: Assessment, frames: LipFrame[], avOffset = 0): Finding[] {
+export function buildFindings(assessment: Assessment, frames: LipFrame[], avOffset = 0, lang: Lang = "ru"): Finding[] {
   const candidates: Finding[] = [];
   assessment.words.forEach((w, wordIndex) => {
     for (const p of w.phonemes) {
@@ -56,7 +59,7 @@ export function buildFindings(assessment: Assessment, frames: LipFrame[], avOffs
         heard: p.heard,
         lipScore: lip?.score,
         lipVerdict: verdict,
-        hint: hintFor(p.ipa, verdict, p.heard),
+        hint: hintFor(p.ipa, verdict, p.heard, lang),
       });
     }
   });

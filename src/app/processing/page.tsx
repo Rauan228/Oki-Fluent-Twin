@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TypeQuiz } from "@/components/type/TypeQuiz";
 import { Btn, Card, CircleCheck, Screen } from "@/components/ui";
+import { useT } from "@/lib/client/lang";
 import { flow, useFlow } from "@/lib/client/store";
 
 // Обработка: слушаем звуки → смотрим на губы → готовим двойника. В разбор уходим, не дожидаясь двойника.
 export default function ProcessingPage() {
   const router = useRouter();
+  const t = useT();
   const hasRecording = useFlow((s) => Boolean(s.recording));
   const assess = useFlow((s) => s.assess);
   const twin = useFlow((s) => s.twin.status);
@@ -35,18 +37,18 @@ export default function ProcessingPage() {
   const progress = (Number(listen === "done") + Number(lipsDone) + Number(twin === "done")) / 3;
 
   return (
-    <Screen back="/record" title={<>Разбираем<br />произношение</>}>
+    <Screen back="/record" title={t.processing.title}>
       <div className="relative mx-auto -mb-10 w-[80%] max-w-[340px]">
         <img src="/img/cat-headphones.webp" alt="" className="w-full" />
         <span className="scan-line absolute inset-x-[18%] top-[52%] h-[3px] rounded-full bg-[#7dffa0] shadow-[0_0_14px_#5ef08a]" />
       </div>
       <Card className="relative px-5 py-3">
         {[
-          ["Слушаем звуки", listen],
-          ["Смотрим на губы", lips],
-          ["Готовим двойника", twinState],
-        ].map(([label, st], i) => (
-          <div key={label} className={`flex items-center gap-4 py-3.5 ${i ? "border-t-2 border-line" : ""}`}>
+          ["listen", t.processing.listen, listen],
+          ["lips", t.processing.lips, lips],
+          ["twin", t.processing.twin, twinState],
+        ].map(([id, label, st], i) => (
+          <div key={id} className={`flex items-center gap-4 py-3.5 ${i ? "border-t-2 border-line" : ""}`}>
             <CircleCheck state={st as "done" | "active" | "todo"} />
             <span className="text-[21px] font-extrabold">{label}</span>
           </div>
@@ -58,7 +60,7 @@ export default function ProcessingPage() {
       {assess.status !== "error" && <TypeQuiz where="processing" />}
       {assess.status === "error" && (
         <Card className="bg-butter px-5 py-4 text-[16px] font-bold">
-          {assess.error === "no-speech" ? "Не расслышали речь. Перезапиши фразу чуть громче." : "Не получилось разобрать запись. Попробуй ещё раз."}
+          {assess.error === "no-speech" ? t.processing.noSpeech : t.processing.failed}
           <Btn
             className="mt-3"
             size="md"
@@ -67,7 +69,7 @@ export default function ProcessingPage() {
               router.push("/record");
             }}
           >
-            Перезаписать
+            {t.common.retake}
           </Btn>
         </Card>
       )}

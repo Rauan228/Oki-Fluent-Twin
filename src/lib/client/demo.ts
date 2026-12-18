@@ -2,6 +2,7 @@
 
 import { buildFindings } from "../analysis";
 import type { AccentDna, Assessment, LipFrame, PhraseId, WordResult } from "../types";
+import { getLang } from "./lang";
 import { DEMO_BASE } from "./pipeline";
 import { recomputeType } from "./speakingType";
 import { flow, type CoachAttempt } from "./store";
@@ -22,7 +23,7 @@ export interface DemoManifest {
   langs?: string[];
   poster?: string;
   capturedAt?: string;
-  /** Пометка, если набор синтетический (озвучка синтезатором, а не живой человек). */
+  /** Пометка, если набор синтетический (озвучка синтезатором, а не живой человек). Показываем перевод из словаря, это поле — запасной вариант. */
   synthetic?: string;
 }
 
@@ -37,7 +38,7 @@ export async function startDemo(): Promise<void> {
   if (!res.ok) throw new Error("demo manifest missing");
   const m = (await res.json()) as DemoManifest;
   flow.resetResults({ mode: "demo", consent: false, challenge: flow.get().challenge, phraseId: m.phraseId });
-  const findings = buildFindings(m.assessment, m.frames);
+  const findings = buildFindings(m.assessment, m.frames, 0, getLang());
   flow.set({
     recording: { url: DEMO_BASE + m.video, mime: m.mime, duration: m.duration, frames: m.frames, poster: m.poster ? DEMO_BASE + m.poster : undefined },
     assess: { status: "done", data: m.assessment },

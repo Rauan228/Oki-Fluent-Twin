@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Btn, Icon, MockBadge, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { PlayButton, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
 import { playClip, stopAudio } from "@/lib/client/audio";
+import { useT } from "@/lib/client/lang";
 import { requestLang } from "@/lib/client/pipeline";
 import { noteLang, noteTwinPlay } from "@/lib/client/speakingType";
 import { flow, useFlow } from "@/lib/client/store";
@@ -16,6 +17,7 @@ const LANGS: TwinLang[] = ["en", "es", "tr", "ru"];
 
 export default function TwinPage() {
   const router = useRouter();
+  const t = useT();
   const mode = useFlow((s) => s.mode);
   const recording = useFlow((s) => s.recording);
   const assess = useFlow((s) => s.assess.data);
@@ -109,9 +111,9 @@ export default function TwinPage() {
   return (
     <Screen
       back="/analysis"
-      title="Голос двойника готов"
-      subtitle="Послушай, как звучит твой голос."
-      badge={mode === "demo" ? <DemoBadge /> : twin.mock ? <MockBadge>нет ключа голоса — играет твоя запись</MockBadge> : undefined}
+      title={t.twin.title}
+      subtitle={t.twin.subtitle}
+      badge={mode === "demo" ? <DemoBadge /> : twin.mock ? <MockBadge>{t.twin.mock}</MockBadge> : undefined}
     >
       <div className="media-frame">
         <div className="relative grid grid-cols-2 gap-1.5">
@@ -130,29 +132,29 @@ export default function TwinPage() {
           <PlayButton playing={playing} onClick={toggle} className="absolute left-1/2 top-[calc(100%-36px)] -translate-x-1/2" />
         </div>
         <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-full bg-cream-2 p-1.5">
-          <button onClick={playOrig} className={`h-12 rounded-full text-[19px] font-extrabold ${side === "orig" ? "btn-primary" : ""}`}>Оригинал</button>
-          <button onClick={() => playTwin()} className={`h-12 rounded-full text-[19px] font-extrabold ${side === "twin" ? "btn-primary" : ""}`}>Двойник</button>
+          <button onClick={playOrig} className={`h-12 rounded-full text-[19px] font-extrabold ${side === "orig" ? "btn-primary" : ""}`}>{t.common.original}</button>
+          <button onClick={() => playTwin()} className={`h-12 rounded-full text-[19px] font-extrabold ${side === "twin" ? "btn-primary" : ""}`}>{t.common.twin}</button>
         </div>
       </div>
 
       <div className="card flex items-center justify-center gap-3 rounded-full px-5 py-3.5 text-[18px] font-extrabold">
         {video.status === "ready" ? (
-          <><Icon name="check" className="size-6 text-good" /> Видео готово</>
+          <><Icon name="check" className="size-6 text-good" /> {t.twin.videoReady}</>
         ) : video.status === "pending" || video.status === "uploading" ? (
-          <><Spinner className="size-6 text-orange" /> Видео ещё готовится</>
+          <><Spinner className="size-6 text-orange" /> {t.twin.videoPending}</>
         ) : (
-          <><Icon name="headphones" className="size-6 text-orange" /> Доступна аудиоверсия</>
+          <><Icon name="headphones" className="size-6 text-orange" /> {t.twin.audioOnly}</>
         )}
       </div>
       {twin.data.score !== undefined && (
         <p className="-mt-2 text-center text-[14px] font-bold text-white">
-          ИИ-проверка двойника: произношение {twin.data.score}/100
-          {twin.data.similarity !== undefined && ` · сходство голоса ${twin.data.similarity}%`}
+          {t.twin.check(twin.data.score)}
+          {twin.data.similarity !== undefined && t.twin.similarity(twin.data.similarity)}
         </p>
       )}
 
       <div>
-        <p className="title-shadow mb-2 text-center text-[19px] font-extrabold text-white">Язык двойника</p>
+        <p className="title-shadow mb-2 text-center text-[19px] font-extrabold text-white">{t.twin.langTitle}</p>
         <div className="card grid grid-cols-4 gap-1.5 rounded-full p-1.5">
           {LANGS.map((l) => (
             <button key={l} onClick={() => chooseLang(l)} className={`flex h-12 items-center justify-center rounded-full text-[19px] font-extrabold ${lang === l ? "btn-primary" : "bg-cream-2"}`}>
@@ -162,18 +164,18 @@ export default function TwinPage() {
         </div>
         {lang !== "en" && langState?.data && (
           <p className="mt-2 text-center text-[15px] font-bold text-white">
-            «{langState.data.text}» {langMock && <MockBadge>системный голос</MockBadge>}
+            «{langState.data.text}» {langMock && <MockBadge>{t.twin.systemVoice}</MockBadge>}
           </p>
         )}
       </div>
 
       <div className="mt-1 flex flex-col gap-4">
         <div>
-          <Btn onClick={() => router.push("/coach")}>Потренировать {main ? phonemeLabel(main.phoneme) : ""}</Btn>
-          {hasType && <p className="mt-2 text-center text-[14px] font-bold text-white">Oki подстроит тренировку под твой Speaking Type</p>}
+          <Btn onClick={() => router.push("/coach")}>{main ? t.twin.practice(phonemeLabel(main.phoneme)) : t.analysis.practice}</Btn>
+          {hasType && <p className="mt-2 text-center text-[14px] font-bold text-white">{t.twin.typeHint}</p>}
         </div>
         <Btn variant="soft" size="md" onClick={() => router.push("/share")} icon={<Icon name="upload" className="size-6" />}>
-          Поделиться
+          {t.common.share}
         </Btn>
       </div>
     </Screen>

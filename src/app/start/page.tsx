@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Btn, Card, Icon, Screen, Spinner } from "@/components/ui";
 import { loadTracker, preloadTracker, requestStream } from "@/lib/client/camera";
+import { useT } from "@/lib/client/lang";
 import { loadIntegrations } from "@/lib/client/pipeline";
 import { flow, useFlow } from "@/lib/client/store";
 import { randomPhraseId } from "@/lib/phrases";
@@ -12,6 +13,7 @@ import { randomPhraseId } from "@/lib/phrases";
 // Согласие и доступы (R-5): чекбокс пустой, доступ запрашиваем только после явного согласия.
 export default function ConsentPage() {
   const router = useRouter();
+  const t = useT();
   const challenge = useFlow((s) => s.challenge);
   const [agreed, setAgreed] = useState(false);
   const [state, setState] = useState<"idle" | "asking" | "denied" | "unsupported">("idle");
@@ -38,7 +40,7 @@ export default function ConsentPage() {
   };
 
   return (
-    <Screen back="/" title="Разреши запись">
+    <Screen back="/" title={t.start.title}>
       <img src="/img/cat-camera.webp" alt="" className="mx-auto -mb-8 w-[78%] max-w-[330px]" />
       <Card className="relative">
         <label className="flex cursor-pointer gap-4 px-5 py-5">
@@ -48,14 +50,14 @@ export default function ConsentPage() {
           >
             {agreed && <Icon name="check" className="size-6" />}
           </span>
-          <span className="text-[19px] font-extrabold leading-snug">Даю согласие на обработку голоса и видео с помощью ИИ для создания двойника.</span>
+          <span className="text-[19px] font-extrabold leading-snug">{t.start.consent}</span>
         </label>
         <div className="flex items-center gap-3 border-t-2 border-line px-5 py-4 text-[16px] font-bold">
           <Icon name="lock" className="size-6 shrink-0" />
           <span>
-            Запись и голос удаляются автоматически, максимум через 7 дней.{" "}
+            {t.start.retention}{" "}
             <Link href="/privacy" className="underline decoration-2 underline-offset-2">
-              Подробнее
+              {t.start.more}
             </Link>
           </span>
         </div>
@@ -63,23 +65,22 @@ export default function ConsentPage() {
 
       {state === "denied" && (
         <Card className="bg-butter px-5 py-4 text-[15px] font-bold leading-snug">
-          Доступ к камере или микрофону запрещён. Открой настройки сайта (значок замка в адресной строке), разреши камеру и микрофон и
-          нажми кнопку ещё раз. Или посмотри пример без камеры.
+          {t.start.denied}
         </Card>
       )}
       {state === "unsupported" && (
         <Card className="bg-butter px-5 py-4 text-[15px] font-bold leading-snug">
-          Браузер не даёт доступ к камере: открой страницу по HTTPS в Safari или Chrome. Пример без камеры работает везде.
+          {t.start.unsupported}
         </Card>
       )}
 
       <div className="mt-auto flex flex-col gap-4 pt-2">
         <Btn onClick={enable} disabled={!agreed || state === "asking"} size="md" className="!h-[64px] !text-[20px]" icon={state === "asking" ? <Spinner className="size-6" /> : undefined}>
-          Включить камеру и микрофон
+          {t.start.enable}
         </Btn>
         <Link href="/demo" className="btn-soft mx-auto flex h-[52px] w-[86%] items-center justify-center gap-3 rounded-full text-[18px] font-extrabold">
           <Icon name="play" className="size-6 text-orange" />
-          Посмотреть на примере
+          {t.common.seeExample}
         </Link>
       </div>
     </Screen>

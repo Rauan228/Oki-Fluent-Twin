@@ -3,6 +3,7 @@
 import { buildFindings } from "../analysis";
 import type { AccentDna, Assessment, Integrations, TwinLang, TwinVoice } from "../types";
 import { SPEAKING_TYPE_ON } from "../speakingTypes";
+import { getLang } from "./lang";
 import { recomputeType } from "./speakingType";
 import { flow } from "./store";
 
@@ -61,7 +62,7 @@ async function runAssess() {
   try {
     const data = await postForm<Assessment>("/api/assess", form);
     const rec = flow.get().recording;
-    const findings = buildFindings(data, rec?.frames ?? [], rec?.avOffset);
+    const findings = buildFindings(data, rec?.frames ?? [], rec?.avOffset, getLang());
     flow.set({ assess: { status: "done", data }, findings });
     recomputeType();
     void runDna(data);
@@ -71,16 +72,27 @@ async function runAssess() {
 }
 
 async function runDna(a: Assessment) {
-  flow.set({ dna: { status: "pending" } });
+  // Пока пишется карточка на новом языке, старая остаётся на экране.
+  const lang = getLang();
+  flow.set((s) => ({ dna: { status: "pending", data: s.dna.data } }));
   const errors = a.words.flatMap((w) =>
     w.phonemes.filter((p) => p.score < 70).map((p) => ({ expected: p.ipa, heard: p.heard, word: w.text, score: Math.round(p.score) })),
   );
   try {
-    const data = await postJson<AccentDna>("/api/accent-dna", { errors, overall: a.overall });
-    flow.set({ dna: { status: "done", data } });
+    const data = await postJson<AccentDna>("/api/accent-dna", { errors, overall: a.overall, lang });
+    // Язык успели переключить ещё раз — этот ответ устарел, ждём следующий.
+    if (getLang() === lang) flow.set({ dna: { status: "done", data: { ...data, lang } } });
   } catch (e) {
-    flow.set({ dna: { status: "error", error: e instanceof Error ? e.message : "error" } });
+    if (getLang() === lang) flow.set((s) => ({ dna: s.dna.data ? { status: "done", data: s.dna.data } : { status: "error", error: e instanceof Error ? e.message : "error" } }));
   }
+}
+
+/** Смена языка: живую Accent DNA пишем заново на новом языке (меньше цента). Пример и мок переводятся словарём. */
+export function relocalizeDna() {
+  const s = flow.get();
+  if (s.mode !== "live" || !s.assess.data || !s.dna.data || s.dna.data.mock) return;
+  if ((s.dna.data.lang ?? "ru") === getLang()) return;
+  void runDna(s.assess.data);
 }
 
 async function runTwin() {
@@ -218,7 +230,8 @@ export async function createChallenge(name: string, preview?: string): Promise<s
     preview,
     speakingType: SPEAKING_TYPE_ON ? s.speakingType?.code : undefined,
   });
-  return `${window.location.origin}/c/${id}`;
+  // ?lang= — подсказка языка автора; сохранённый выбор друга важнее (LANG_BOOT).
+  return `${window.location.origin}/c/${id}?lang=${getLang()}`;
 }
 
 export const DEMO_BASE = "/demo/";

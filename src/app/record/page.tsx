@@ -6,6 +6,7 @@ import { LevelMeter, LiveCamera } from "@/components/LiveCamera";
 import { Btn, Card, Icon, Pill, PhraseCard, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { fmtTime, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
 import { currentStream, pickVideoMime, type Detection } from "@/lib/client/camera";
+import { useT } from "@/lib/client/lang";
 import { startProcessing } from "@/lib/client/pipeline";
 import { flow, initialSignals, useFlow } from "@/lib/client/store";
 import { estimateAvOffset } from "@/lib/avsync";
@@ -18,6 +19,7 @@ type Phase = "countdown" | "recording" | "saving" | "review";
 
 export default function RecordPage() {
   const router = useRouter();
+  const t = useT();
   const mode = useFlow((s) => s.mode);
   const phraseId = useFlow((s) => s.phraseId);
   const recording = useFlow((s) => s.recording);
@@ -30,7 +32,7 @@ export default function RecordPage() {
   }, [router]);
 
   if (mode === "demo") return <Review demo />;
-  if (!stream) return <Screen back="/start" title="Прочитай вслух"><div className="grid flex-1 place-items-center text-white"><Spinner className="size-10" /></div></Screen>;
+  if (!stream) return <Screen back="/start" title={t.record.readAloud}><div className="grid flex-1 place-items-center text-white"><Spinner className="size-10" /></div></Screen>;
   if (phase === "review" && recording)
     return (
       <Review
@@ -47,6 +49,7 @@ export default function RecordPage() {
 
 function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phase; setPhase: (p: Phase) => void }) {
   const router = useRouter();
+  const t = useT();
   const phraseId = useFlow((s) => s.phraseId);
   const [count, setCount] = useState(3);
   const [elapsed, setElapsed] = useState(0);
@@ -136,7 +139,7 @@ function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phas
     frames.current.push({ t: (now - t0.current) / 1000, bs: d.bs, lips: d.lips, ...(d.mouth && { mouth: d.mouth }) });
   }
 
-  const title = phase === "countdown" ? "Приготовься" : "Прочитай вслух";
+  const title = phase === "countdown" ? t.record.getReady : t.record.readAloud;
   return (
     <Screen back={() => { recRef.current?.stop(); router.push("/start"); }} title={title}>
       <PhraseCard phraseId={phraseId} />
@@ -162,10 +165,10 @@ function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phas
       </div>
       <div className="mt-auto">
         {phase === "countdown" ? (
-          <Btn variant="soft" onClick={() => router.push("/start")}>Отмена</Btn>
+          <Btn variant="soft" onClick={() => router.push("/start")}>{t.record.cancel}</Btn>
         ) : (
           <Btn onClick={stop} disabled={phase === "saving" || elapsed < MIN_S} icon={phase === "saving" ? <Spinner className="size-7" /> : <Icon name="stop" className="size-8" />}>
-            {phase === "saving" ? "Сохраняем…" : "Остановить запись"}
+            {phase === "saving" ? t.record.saving : t.record.stop}
           </Btn>
         )}
       </div>
@@ -175,6 +178,7 @@ function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phas
 
 function Review({ demo, onRetake }: { demo?: boolean; onRetake?: () => void }) {
   const router = useRouter();
+  const tr = useT();
   const phraseId = useFlow((s) => s.phraseId);
   const recording = useFlow((s) => s.recording);
   const quality = useFlow((s) => s.quality);
@@ -185,7 +189,7 @@ function Review({ demo, onRetake }: { demo?: boolean; onRetake?: () => void }) {
 
   if (!recording) {
     return (
-      <Screen back="/" title="Запись готова">
+      <Screen back="/" title={tr.record.ready}>
         <div className="grid flex-1 place-items-center text-white">
           <Spinner className="size-10" />
         </div>
@@ -209,12 +213,12 @@ function Review({ demo, onRetake }: { demo?: boolean; onRetake?: () => void }) {
   };
 
   return (
-    <Screen back={demo ? "/" : "/start"} title="Запись готова" badge={demo ? <DemoBadge /> : undefined}>
+    <Screen back={demo ? "/" : "/start"} title={tr.record.ready} badge={demo ? <DemoBadge /> : undefined}>
       <PhraseCard phraseId={phraseId} />
       <div className="media-frame">
         <VideoStage ref={stage} src={recording.url} poster={recording.poster} frames={recording.frames} mirror={!demo} className="aspect-[4/4.2]" onTime={setT} onEnded={() => setPlaying(false)}>
           <div className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-full bg-cream px-4 py-2.5 shadow">
-            <button onClick={toggle} aria-label={playing ? "Пауза" : "Смотреть"} className="text-orange">
+            <button onClick={toggle} aria-label={playing ? tr.common.pause : tr.common.play} className="text-orange">
               <Icon name={playing ? "pause" : "play"} className="size-8" />
             </button>
             <div className="relative h-2 flex-1 rounded-full bg-line">
@@ -226,17 +230,17 @@ function Review({ demo, onRetake }: { demo?: boolean; onRetake?: () => void }) {
           </div>
         </VideoStage>
       </div>
-      {!demo && quality?.quiet && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">Тебя почти не слышно — перезапиши чуть громче и ближе к телефону.</Card>}
-      {!demo && !quality?.quiet && quality?.noFace && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">Лицо было видно не всё время — разбор губ будет неполным. Можно перезаписать.</Card>}
+      {!demo && quality?.quiet && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">{tr.record.quiet}</Card>}
+      {!demo && !quality?.quiet && quality?.noFace && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">{tr.record.noFace}</Card>}
       <div className="mt-auto flex flex-col gap-4">
-        <Btn onClick={next} disabled={!demo && quality?.quiet}>К разбору</Btn>
+        <Btn onClick={next} disabled={!demo && quality?.quiet}>{tr.record.toAnalysis}</Btn>
         {demo ? (
           <Btn variant="soft" onClick={() => router.push("/start")} icon={<Icon name="mic" className="size-7 text-orange" />}>
-            Записать себя
+            {tr.common.recordMe}
           </Btn>
         ) : (
           <Btn variant="soft" onClick={onRetake} icon={<Icon name="redo" className="size-7 text-orange" />}>
-            Перезаписать
+            {tr.common.retake}
           </Btn>
         )}
       </div>

@@ -9,6 +9,7 @@ import { VideoStage } from "@/components/VideoStage";
 import { closeness, phonemeLabel } from "@/lib/analysis";
 import { playClip } from "@/lib/client/audio";
 import { currentStream, pickAudioMime, type Detection } from "@/lib/client/camera";
+import { useT } from "@/lib/client/lang";
 import { assessAttempt, requestWord } from "@/lib/client/pipeline";
 import { noteCoachListen, recomputeType } from "@/lib/client/speakingType";
 import { flow, useFlow, type CoachAttempt } from "@/lib/client/store";
@@ -20,6 +21,7 @@ const ATTEMPT_S = 2.5;
 
 export default function CoachPage() {
   const router = useRouter();
+  const t = useT();
   const mode = useFlow((s) => s.mode);
   const recording = useFlow((s) => s.recording);
   const findings = useFlow((s) => s.findings);
@@ -33,7 +35,7 @@ export default function CoachPage() {
   const listenFirst = useFlow((s) => s.speakingType?.axes[2]?.letter === "C" && s.typeSignals.coachListens === 0 && s.coach.length === 0);
   const [stream] = useState<MediaStream | null>(() => (typeof window === "undefined" ? null : currentStream()));
   const [phase, setPhase] = useState<"idle" | "recording" | "scoring">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const frames = useRef<LipFrame[]>([]);
   const t0 = useRef(0);
   const recording_ = useRef(false);
@@ -75,7 +77,7 @@ export default function CoachPage() {
 
   async function recordAttempt() {
     if (!stream) return;
-    setError(null);
+    setError(false);
     const audioStream = new MediaStream(stream.getAudioTracks());
     const mime = pickAudioMime();
     const rec = new MediaRecorder(audioStream, mime ? { mimeType: mime } : undefined);
@@ -101,7 +103,7 @@ export default function CoachPage() {
         flow.set((s) => ({ coach: [...s.coach, attempt] }));
         recomputeType();
       } catch {
-        setError("Не расслышали попытку — скажи слово громче.");
+        setError(true);
       }
       setPhase("idle");
     };
@@ -119,13 +121,13 @@ export default function CoachPage() {
   const assessMock = flow.get().integrations && !flow.get().integrations?.assess;
 
   return (
-    <Screen back="/twin" title={`Потренируй ${phonemeLabel(main.phoneme)}`} badge={mode === "demo" ? <DemoBadge /> : assessMock ? <MockBadge>нет ключа оценщика</MockBadge> : undefined}>
+    <Screen back="/twin" title={t.coach.title(phonemeLabel(main.phoneme))} badge={mode === "demo" ? <DemoBadge /> : assessMock ? <MockBadge>{t.coach.mock}</MockBadge> : undefined}>
       <div className="card mx-auto -mt-1 flex items-center gap-4 rounded-full py-2.5 pl-8 pr-5">
         <span lang="en" className="text-[40px] font-black leading-none">{word}</span>
         <span className="h-9 w-[2px] bg-line" />
         <button onClick={listen} className={`flex items-center gap-2 rounded-full text-[18px] font-extrabold ${listenFirst ? "-my-1 -mr-2 animate-pulse bg-butter py-1 pl-2 pr-3 ring-4 ring-orange/50" : ""}`}>
           {wordAudio[wordKey]?.status === "pending" ? <Spinner className="size-7 text-orange" /> : <Icon name="speaker" className="size-8 text-orange" />}
-          Послушать
+          {t.coach.listen}
         </button>
       </div>
 
@@ -138,11 +140,11 @@ export default function CoachPage() {
           ) : (
             <AutoLoop src={recording.url} frames={recording.frames} range={origWord ? [Math.max(0, origWord.start - 0.15), origWord.end + 0.2] : undefined} mirror={false} className="aspect-[3/4] !rounded-l-[22px] !rounded-r-md" />
           )}
-          <figcaption className="py-2 text-center text-[19px] font-extrabold">{mode === "live" ? "Ты" : "Пример"}</figcaption>
+          <figcaption className="py-2 text-center text-[19px] font-extrabold">{mode === "live" ? t.common.you : t.coach.example}</figcaption>
         </figure>
         <figure>
           <AutoLoop src={rightSrc} range={rightRange} mirror={mode !== "demo"} className="aspect-[3/4] !rounded-l-md !rounded-r-[22px] !bg-butter" />
-          <figcaption className="py-2 text-center text-[19px] font-extrabold">{useLipsync ? "Двойник · 0.5×" : "Запись · 0.5×"}</figcaption>
+          <figcaption className="py-2 text-center text-[19px] font-extrabold">{useLipsync ? t.coach.twinSlow : t.coach.recSlow}</figcaption>
         </figure>
       </div>
 
@@ -152,32 +154,32 @@ export default function CoachPage() {
         <div className="flex items-center gap-4">
           <span className="text-[52px] font-black leading-none tabular-nums">{last ? `${last.close}%` : "—"}</span>
           <span className="h-10 w-[2px] bg-line" />
-          <span className="text-[19px] font-extrabold">Близость к двойнику</span>
+          <span className="text-[19px] font-extrabold">{t.coach.closeness}</span>
         </div>
         <div className="mt-3 h-3.5 overflow-hidden rounded-full bg-line">
           <div className="h-full rounded-full bg-orange transition-[width] duration-700" style={{ width: `${last?.close ?? 0}%` }} />
         </div>
         <div className="mt-3 grid grid-cols-2 border-t-2 border-line pt-3 text-center">
-          <p className="text-[17px] font-bold">Звук <b className="ml-2 text-[30px] font-black">{last?.sound ?? "—"}</b></p>
-          <p className="border-l-2 border-line text-[17px] font-bold">Губы <b className="ml-2 text-[30px] font-black">{last ? (last.lips ?? "н/д") : "—"}</b></p>
+          <p className="text-[17px] font-bold">{t.coach.sound} <b className="ml-2 text-[30px] font-black">{last?.sound ?? "—"}</b></p>
+          <p className="border-l-2 border-line text-[17px] font-bold">{t.coach.lips} <b className="ml-2 text-[30px] font-black">{last ? (last.lips ?? t.coach.na) : "—"}</b></p>
         </div>
         {attempts.length > 1 && (
-          <p className="mt-2 text-center text-[14px] font-bold text-ink-soft">Попытки: {attempts.map((a) => `${a.close}%`).join(" → ")}</p>
+          <p className="mt-2 text-center text-[14px] font-bold text-ink-soft">{t.coach.attempts}{attempts.map((a) => `${a.close}%`).join(" → ")}</p>
         )}
       </Card>
-      {error && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">{error}</Card>}
-      {mode === "live" && !stream && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">Камера выключена — вернись на главную и включи её снова.</Card>}
+      {error && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">{t.coach.notHeard}</Card>}
+      {mode === "live" && !stream && <Card className="bg-butter px-5 py-3 text-[15px] font-bold">{t.coach.cameraOff}</Card>}
 
       <div className="flex flex-col gap-3">
         {mode === "demo" ? (
-          <Btn onClick={nextDemo} icon={<Icon name="play" className="size-8" />}>Следующая попытка</Btn>
+          <Btn onClick={nextDemo} icon={<Icon name="play" className="size-8" />}>{t.coach.nextDemo}</Btn>
         ) : (
           <Btn onClick={recordAttempt} disabled={!stream || phase !== "idle"} icon={phase === "idle" ? <Icon name="mic" className="size-7" /> : <Spinner className="size-7" />}>
-            {phase === "recording" ? "Говори…" : phase === "scoring" ? "Оцениваем…" : attempts.length ? "Повторить" : "Записать попытку"}
+            {phase === "recording" ? t.coach.speak : phase === "scoring" ? t.coach.scoring : attempts.length ? t.coach.again : t.coach.recordAttempt}
           </Btn>
         )}
         {attempts.length > 0 && (
-          <Btn variant="soft" size="md" className="mx-auto !w-[86%]" onClick={() => router.push("/share")}>Завершить тренировку</Btn>
+          <Btn variant="soft" size="md" className="mx-auto !w-[86%]" onClick={() => router.push("/share")}>{t.coach.finish}</Btn>
         )}
       </div>
     </Screen>

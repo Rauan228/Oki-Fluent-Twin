@@ -9,22 +9,25 @@ import { composeClip } from "@/lib/client/clip";
 import { createChallenge } from "@/lib/client/pipeline";
 import { revealFourth } from "@/lib/client/speakingType";
 import { track } from "@/lib/client/track";
+import { getLang, useLang, useT } from "@/lib/client/lang";
 import { flow, useFlow } from "@/lib/client/store";
+import { dict, localizeDna, type Lang } from "@/lib/i18n";
 import { PHRASES } from "@/lib/phrases";
-import { codeLabel, TYPES, typeTitle } from "@/lib/speakingTypes";
+import { codeLabel, typeTitle } from "@/lib/speakingTypes";
 import { DevDemoExport } from "./DevDemoExport";
-
-const OKI_URL = "https://okilang.app/ru";
 
 export default function SharePage() {
   const router = useRouter();
+  const lang = useLang();
+  const t = dict(lang);
   const mode = useFlow((s) => s.mode);
   const recording = useFlow((s) => s.recording);
   const clip = useFlow((s) => s.clip);
   const twin = useFlow((s) => s.twin);
   const twinVideo = useFlow((s) => (s.video.status === "ready" ? s.video.url : undefined));
   const speakingType = useFlow((s) => s.speakingType);
-  const dna = useFlow((s) => s.dna.data);
+  const dnaRaw = useFlow((s) => s.dna.data);
+  const dna = dnaRaw && localizeDna(dnaRaw, lang);
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
   const started = useRef(false);
@@ -48,6 +51,9 @@ export default function SharePage() {
     const twinRange = twinWords?.length ? (firstSentenceRange(twinWords) ?? undefined) : undefined;
     const subtitle = PHRASES[s.phraseId].text.split(/(?<=[.!?])\s/)[0];
     const code = s.speakingType?.code;
+    // Ролик собирается один раз — на языке, выбранном в момент сборки.
+    const clipLang = getLang();
+    const c = dict(clipLang);
     composeClip({
       origUrl: s.recording.url,
       origRange: [origRange[0], Math.min(origRange[1], s.recording.duration)],
@@ -57,7 +63,8 @@ export default function SharePage() {
       subtitle,
       mirror: s.mode !== "demo",
       siteUrl: window.location.host,
-      typeTag: code && TYPES[code] ? { code, name: TYPES[code].name } : undefined,
+      typeTag: code?.length === 4 ? { code, name: typeTitle(code, clipLang) } : undefined,
+      text: { before: c.common.before, after: c.common.after, ...c.clip },
       onProgress: setProgress,
     })
       .then((c) => flow.set({ clip: c }))
@@ -81,14 +88,14 @@ export default function SharePage() {
     if (!clip) return;
     const file = new File([clip.blob], fileName, { type: clip.mime });
     try {
-      await navigator.share({ files: [file], title: "Oki Fluent Twin", text: `Я и мой двойник без акцента 🤯 ${window.location.origin}` });
+      await navigator.share({ files: [file], title: "Oki Fluent Twin", text: t.share.clipText(window.location.origin) });
     } catch {
       /* пользователь закрыл меню */
     }
   };
 
   return (
-    <Screen back={mode === "demo" ? "/twin" : "/coach"} title="Твой ролик готов" badge={mode === "demo" ? <DemoBadge /> : twin.mock ? <MockBadge>«после» — твоя запись, нет ключа голоса</MockBadge> : undefined}>
+    <Screen back={mode === "demo" ? "/twin" : "/coach"} title={t.share.title} badge={mode === "demo" ? <DemoBadge /> : twin.mock ? <MockBadge>{t.share.mock}</MockBadge> : undefined}>
       <div className="media-frame mx-auto w-[64%] max-w-[300px] !rounded-[34px] !p-2.5">
         <div className="relative aspect-[9/16] overflow-hidden rounded-[26px] bg-teal">
           {clip ? (
@@ -98,16 +105,16 @@ export default function SharePage() {
               {/* Пока ролик собирается — кадры своей же записи, а не картинки-заглушки с котом. */}
               <video src={`${recording.url}#t=0.1`} muted playsInline preload="metadata" className={`absolute inset-x-0 top-0 h-1/2 w-full object-cover ${mode !== "demo" ? "-scale-x-100" : ""}`} />
               <video src={`${twinVideo ?? recording.url}#t=0.1`} muted playsInline preload="metadata" className={`absolute inset-x-0 bottom-0 h-1/2 w-full object-cover ${mode !== "demo" ? "-scale-x-100" : ""}`} />
-              <Pill className="absolute left-3 top-3">До</Pill>
-              <Pill className="absolute left-3 top-[calc(50%+12px)]">После</Pill>
+              <Pill className="absolute left-3 top-3">{t.common.before}</Pill>
+              <Pill className="absolute left-3 top-[calc(50%+12px)]">{t.common.after}</Pill>
               <div className="absolute inset-0 grid place-items-center bg-ink/30">
                 <div className="flex flex-col items-center gap-2 rounded-3xl bg-cream px-5 py-4 text-center font-extrabold">
                   {failed ? (
-                    <span className="text-[15px]">Ролик не собрался в этом браузере. Попробуй Chrome или Safari.</span>
+                    <span className="text-[15px]">{t.share.clipFailed}</span>
                   ) : (
                     <>
                       <Spinner className="size-8 text-orange" />
-                      <span className="text-[15px]">Собираем ролик… {Math.round(progress * 100)}%</span>
+                      <span className="text-[15px]">{t.share.building(Math.round(progress * 100))}</span>
                     </>
                   )}
                 </div>
@@ -118,7 +125,7 @@ export default function SharePage() {
       </div>
 
       {canShareFile ? (
-        <Btn onClick={share} disabled={!clip} icon={<Icon name="share" className="size-7" />}>Поделиться роликом</Btn>
+        <Btn onClick={share} disabled={!clip} icon={<Icon name="share" className="size-7" />}>{t.share.shareClip}</Btn>
       ) : (
         <a
           href={clip?.url}
@@ -126,15 +133,15 @@ export default function SharePage() {
           aria-disabled={!clip}
           className={`btn-primary flex h-[64px] w-full items-center justify-center gap-3 rounded-full text-[22px] font-extrabold ${clip ? "" : "pointer-events-none opacity-70"}`}
         >
-          <Icon name="download" className="size-7" /> Скачать ролик
+          <Icon name="download" className="size-7" /> {t.share.download}
         </a>
       )}
 
       {speakingType && (
         <>
           <TypeCard type={speakingType} dna={dna} />
-          <Btn variant="soft" size="md" onClick={() => void shareType(speakingType.code)} icon={<Icon name="share" className="size-6" />}>
-            Поделиться типом
+          <Btn variant="soft" size="md" onClick={() => void shareType(speakingType.code, lang)} icon={<Icon name="share" className="size-6" />}>
+            {t.share.shareType}
           </Btn>
         </>
       )}
@@ -142,11 +149,11 @@ export default function SharePage() {
       <ChallengeBox />
 
       <Card className="px-6 py-4">
-        <p className="text-[19px] font-extrabold leading-snug">Сохрани двойника и тренируйся каждый день</p>
-        <a href={OKI_URL} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[19px] font-black text-orange">
-          Открыть Oki
+        <p className="text-[19px] font-extrabold leading-snug">{t.share.saveTwin}</p>
+        <a href={t.share.okiUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[19px] font-black text-orange">
+          {t.share.openOki}
         </a>
-        <p className="mt-1 text-[12px] font-semibold text-ink-soft">Заглушка: переход на сайт Oki вместо deep link в приложение.</p>
+        <p className="mt-1 text-[12px] font-semibold text-ink-soft">{t.share.okiStub}</p>
       </Card>
 
       {process.env.NODE_ENV === "development" && mode === "live" && <DevDemoExport />}
@@ -154,8 +161,8 @@ export default function SharePage() {
   );
 }
 
-async function shareType(code: string) {
-  const text = `Мой Speaking Type — ${typeTitle(code)} (${codeLabel(code)}). А ты кто?`;
+async function shareType(code: string, lang: Lang) {
+  const text = dict(lang).share.typeText(typeTitle(code, lang), codeLabel(code));
   const url = window.location.origin;
   const canShare = typeof navigator.share === "function";
   track("type_shared", { code, channel: canShare ? "share" : "copy" });
@@ -168,6 +175,7 @@ async function shareType(code: string) {
 }
 
 function ChallengeBox() {
+  const t = useT();
   const poster = useFlow((s) => s.clip?.poster);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -190,7 +198,7 @@ function ChallengeBox() {
   const copy = async () => {
     if (!link) return;
     try {
-      if (navigator.share) await navigator.share({ title: "Oki Fluent Twin", text: `${name} бросает вызов: прочитай фразу лучше!`, url: link });
+      if (navigator.share) await navigator.share({ title: "Oki Fluent Twin", text: t.share.challengeText(name), url: link });
       else {
         await navigator.clipboard.writeText(link);
         setCopied(true);
@@ -203,38 +211,38 @@ function ChallengeBox() {
   if (!open)
     return (
       <Btn variant="soft" size="md" onClick={() => setOpen(true)} icon={<Icon name="link" className="size-6" />}>
-        Бросить вызов другу
+        {t.share.challengeOpen}
       </Btn>
     );
   return (
     <Card className="px-5 py-4">
       {link ? (
         <>
-          <p className="text-[17px] font-extrabold">Ссылка-вызов готова</p>
+          <p className="text-[17px] font-extrabold">{t.share.linkReady}</p>
           <div className="mt-2 flex items-center gap-2 rounded-2xl bg-cream-2 px-3 py-2">
             <span className="flex-1 truncate text-[15px] font-bold">{link}</span>
             <button onClick={copy} className="btn-primary flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] font-extrabold">
-              <Icon name="copy" className="size-5" /> {copied ? "Скопировано" : "Отправить"}
+              <Icon name="copy" className="size-5" /> {copied ? t.share.copied : t.share.send}
             </button>
           </div>
         </>
       ) : (
         <>
-          <label className="text-[17px] font-extrabold" htmlFor="ch-name">Как тебя подписать в вызове?</label>
+          <label className="text-[17px] font-extrabold" htmlFor="ch-name">{t.share.nameLabel}</label>
           <div className="mt-2 flex gap-2">
             <input
               id="ch-name"
               value={name}
               maxLength={24}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Имя"
+              placeholder={t.share.namePlaceholder}
               className="h-12 flex-1 rounded-full border-2 border-line bg-white px-4 text-[17px] font-bold outline-none focus:border-orange"
             />
             <button onClick={create} disabled={!name.trim() || busy} className="btn-primary h-12 rounded-full px-5 text-[16px] font-extrabold">
-              {busy ? <Spinner /> : "Создать"}
+              {busy ? <Spinner /> : t.share.create}
             </button>
           </div>
-          {error && <p className="mt-2 text-[14px] font-bold text-bad">Не получилось создать ссылку, попробуй ещё раз.</p>}
+          {error && <p className="mt-2 text-[14px] font-bold text-bad">{t.share.createFailed}</p>}
         </>
       )}
     </Card>
