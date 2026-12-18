@@ -23,7 +23,7 @@ NAMES = [k.name for k in keys][1:]
 head_root = bpy.data.objects["head_root"]
 base = list(head_root.get("base", head_root.location))
 cam = scene.camera
-REST_W = 0.13  # полуширина щели на покое (mouth.BASE)
+REST_W = meta.get("rest_w", 0.13)  # полуширина щели на покое (mouth.BASE)
 
 
 def mixed(i, w):

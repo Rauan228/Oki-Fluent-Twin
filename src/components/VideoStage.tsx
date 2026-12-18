@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from "react";
 import { coverFit, drawLips } from "@/lib/client/camera";
+import { useFlow } from "@/lib/client/store";
 import type { LipFrame } from "@/lib/types";
 
 export interface VideoStageHandle {
@@ -35,11 +36,13 @@ export const VideoStage = forwardRef<
 ) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ frames, errors, slowOnErrors, forceSlow, loopRange, onTime });
+  // В демо говорит нарисованный кот: сетку губ рисуем тонко и аккуратно, живому лицу — как раньше.
+  const cartoon = useFlow((s) => s.mode) === "demo";
+  const props = useRef({ frames, errors, slowOnErrors, forceSlow, loopRange, onTime, cartoon });
   useImperativeHandle(ref, () => ({ video: videoRef.current }), []);
 
   useEffect(() => {
-    props.current = { frames, errors, slowOnErrors, forceSlow, loopRange, onTime };
+    props.current = { frames, errors, slowOnErrors, forceSlow, loopRange, onTime, cartoon };
   });
 
   useEffect(() => {
@@ -57,13 +60,13 @@ export const VideoStage = forwardRef<
       const v = videoRef.current;
       const canvas = canvasRef.current;
       if (!v || !canvas || !box.w) return;
-      const { frames: fr, errors: errs, slowOnErrors: slow, forceSlow: force, loopRange: loop, onTime: cbTime } = props.current;
+      const { frames: fr, errors: errs, slowOnErrors: slow, forceSlow: force, loopRange: loop, onTime: cbTime, cartoon: toon } = props.current;
       const t = v.currentTime;
       if (loop && !v.paused && (t >= loop[1] || t < loop[0] - 0.05)) v.currentTime = loop[0];
       const inError = errs.some(([a, b]) => t >= a - 0.05 && t <= b + 0.05);
       const rate = force || (slow && inError) ? 0.5 : 1;
       if (v.playbackRate !== rate) v.playbackRate = rate;
-      const key = `${t}|${box.w}|${box.h}|${v.videoWidth}|${inError}|${fr.length}`;
+      const key = `${t}|${box.w}|${box.h}|${v.videoWidth}|${inError}|${fr.length}|${toon}`;
       if (key === drawn) return;
       drawn = key;
       cbTime?.(t);
@@ -81,7 +84,8 @@ export const VideoStage = forwardRef<
       const frame = nearest(fr, t);
       if (!frame?.lips || Math.abs(frame.t - t) > 0.25) return;
       const fit = coverFit(v.videoWidth, v.videoHeight, rect.width, rect.height, mirror);
-      drawLips(g, frame.lips, fit, inError ? "#ff3b30" : "#5ef08a");
+      if (toon) drawCartoonLips(g, frame.lips, fit, inError);
+      else drawLips(g, frame.lips, fit, inError ? "#ff3b30" : "#5ef08a");
     };
     tick();
     return () => {
@@ -107,6 +111,59 @@ export const VideoStage = forwardRef<
     </div>
   );
 });
+
+/**
+ * Сетка губ для нарисованного кота: тонкий плавный контур чуть снаружи губ (не закрывает рот, как на макете)
+ * и шесть маленьких точек, без свечения.
+ */
+function drawCartoonLips(
+  ctx: CanvasRenderingContext2D,
+  lips: number[],
+  fit: { sx: number; sy: number; ox: number; oy: number; mirror: boolean; width: number },
+  error: boolean,
+) {
+  const n = 20;
+  const raw = Array.from({ length: n }, (_, k) => {
+    const x = lips[k * 2] * fit.sx + fit.ox;
+    return [fit.mirror ? fit.width - x : x, lips[k * 2 + 1] * fit.sy + fit.oy] as const;
+  });
+  const cx = raw.reduce((s, p) => s + p[0], 0) / n;
+  const cy = raw.reduce((s, p) => s + p[1], 0) / n;
+  const hw = Math.max(...raw.map((p) => Math.abs(p[0] - cx)));
+  // Сомкнутый рот — почти линия: держим «линзу» не ниже трети ширины, чтобы контур обрамлял улыбку, а не лежал на ней.
+  const pts = raw.map(([x, y], k) => {
+    const lower = k <= 10;
+    const tt = lower ? k / 10 : (k - 10) / 10;
+    const minDy = 0.34 * hw * Math.sin(Math.PI * tt);
+    const dx = (x - cx) * 1.12 + Math.sign(x - cx) * 3;
+    const dy = lower ? Math.max(y - cy, minDy) + 3 : Math.min(y - cy, -minDy) - 3;
+    return [cx + dx, cy + dy] as const;
+  });
+  const color = error ? "rgba(255, 96, 84, 0.95)" : "rgba(112, 240, 196, 0.95)";
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = pts[i % n];
+    const b = pts[(i + 1) % n];
+    const mx = (a[0] + b[0]) / 2;
+    const my = (a[1] + b[1]) / 2;
+    if (i === 0) ctx.moveTo(mx, my);
+    else ctx.quadraticCurveTo(a[0], a[1], mx, my);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  for (const k of [0, 3, 7, 10, 13, 17]) {
+    ctx.beginPath();
+    ctx.arc(pts[k][0], pts[k][1], 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
 
 function nearest(frames: LipFrame[], t: number): LipFrame | undefined {
   let lo = 0,

@@ -39,7 +39,8 @@ L = P.build(src)
 
 # Дырка в голове под 3D-рот: сквозь неё видна полость рта.
 M.BX, M.BU, M.BD = 0.30, 0.10, 0.30
-M.PHILTRUM = False
+M.PHILTRUM = True  # тонкая полоска от носа к «ω», как у Oki на лендинге
+M.PHIL_RINGS = 7
 yy, xx = np.mgrid[0:H, 0:W] + 0.5
 mx, my = P.MOUTH
 ry = np.where(yy < my, M.BU, M.BD) * S * 0.62
@@ -108,6 +109,30 @@ def lin(h):
     h = h.lstrip("#")
     c = [int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
+
+
+def mat_gradient(name, top_hex, bottom_hex, z_top, z_bottom):
+    """Полость рта: сверху темнее, к низу теплее — как на иллюстрации (по высоте в координатах рта)."""
+    m = bpy.data.materials.new(name)
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = z_top
+    mr.inputs["From Max"].default_value = z_bottom
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = (*lin(top_hex), 1)
+    mix.inputs["B"].default_value = (*lin(bottom_hex), 1)
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    nt.links.new(sep.outputs["Z"], mr.inputs["Value"])
+    nt.links.new(mr.outputs["Result"], mix.inputs["Factor"])
+    nt.links.new(mix.outputs["Result"], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    return m
 
 
 def mat_flat(name, hexcol, shade=0.0):
@@ -196,12 +221,12 @@ me = bpy.data.meshes.new("mouth")
 me.from_pydata([tuple(v) for v in poses["rest"]], [], [tuple(f) for f in faces])
 me.validate()
 for m in (
-    mat_flat("lip_inner", "#6e140c"),
-    mat_flat("lip", "#4a1a02"),
+    mat_gradient("lip_inner", "#6a130c", "#8e2016", M.ZC + 0.03, M.ZC - 0.12),
+    mat_flat("lip", "#4f1c04"),  # контур как у глаз на иллюстрации
     mat_texture("muzzle", IMG_HEAD),
-    mat_flat("teeth", "#fff4e6", shade=0.18),
-    mat_flat("tongue", "#fc6a51", shade=0.25),
-    mat_flat("cavity", "#7a1610", shade=0.35),
+    mat_flat("teeth", "#fff7ee", shade=0.12),
+    mat_flat("tongue", "#ff7d6b", shade=0.3),
+    mat_gradient("cavity", "#5e110b", "#a82a22", M.ZC + 0.04, M.ZC - 0.17),
 ):
     me.materials.append(m)
 me.polygons.foreach_set("material_index", mats)
@@ -248,11 +273,11 @@ r.engine = "BLENDER_EEVEE"
 r.resolution_x, r.resolution_y, r.resolution_percentage = W, H, 100
 r.fps = 24
 r.film_transparent = False
-r.filter_size = 0.35  # почти без размытия текстуры, но с мягким краем губ
+r.filter_size = 0.5  # почти без размытия текстуры, но с мягким краем губ
 r.dither_intensity = 0.0
 r.image_settings.file_format = "PNG"
 r.image_settings.color_mode = "RGB"
-scene.eevee.taa_render_samples = 32
+scene.eevee.taa_render_samples = 64
 scene.view_settings.view_transform = "Standard"
 scene.view_settings.look = "None"
 
