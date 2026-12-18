@@ -69,7 +69,7 @@ export default function CoachPage() {
   };
 
   function onFrame(d: Detection | null, now: number) {
-    if (!d || !recording_.current) return;
+    if (!d || !recording_.current || now < t0.current) return;
     frames.current.push({ t: (now - t0.current) / 1000, bs: d.bs, lips: d.lips, ...(d.mouth && { mouth: d.mouth }) });
   }
 

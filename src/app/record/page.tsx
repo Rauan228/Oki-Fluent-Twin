@@ -131,7 +131,8 @@ function Capture({ stream, phase, setPhase }: { stream: MediaStream; phase: Phas
   }
 
   function onFrame(d: Detection | null, now: number) {
-    if (!d || recRef.current?.state !== "recording") return;
+    // now — момент снятия кадра; ответ трекера приходит позже, поэтому кадр до старта записи отбрасываем.
+    if (!d || recRef.current?.state !== "recording" || now < t0.current) return;
     frames.current.push({ t: (now - t0.current) / 1000, bs: d.bs, lips: d.lips, ...(d.mouth && { mouth: d.mouth }) });
   }
 

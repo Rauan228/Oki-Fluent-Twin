@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { coverFit, detect, drawLips, getAudioContext, lipsCenter, loadLandmarker, type Detection } from "@/lib/client/camera";
+import { coverFit, drawLips, getAudioContext, lipsCenter, loadTracker, type Detection } from "@/lib/client/camera";
 import { ghostShape } from "@/lib/visemes";
 
 /**
@@ -40,6 +40,12 @@ export function LiveCamera({
     let alive = true;
     let lastTs = 0;
     let missed = 0;
+    let busy = false;
+    // Цена кадра (модель + признаки), скользящее среднее — по ней подстраиваем частоту анализа.
+    let cost = 30;
+    let gap = 40;
+    let lastLevel = -1;
+    let levelTs = 0;
 
     // Уровень звука для индикатора (R-2).
     const ctx = getAudioContext();
@@ -49,8 +55,16 @@ export function LiveCamera({
     src.connect(analyser);
     const buf = new Uint8Array(analyser.fftSize);
 
-    loadLandmarker()
-      .then((lm) => {
+    // Размер холста меряем наблюдателем, а не getBoundingClientRect на каждом кадре (лишний пересчёт раскладки).
+    const box = { w: 0, h: 0 };
+    const ro = new ResizeObserver(([e]) => {
+      box.w = e.contentRect.width;
+      box.h = e.contentRect.height;
+    });
+    if (canvasRef.current) ro.observe(canvasRef.current);
+
+    loadTracker()
+      .then((tracker) => {
         if (!alive) return;
         setStatus("ready");
         const loop = () => {
@@ -60,20 +74,31 @@ export function LiveCamera({
           analyser.getByteTimeDomainData(buf);
           let peak = 0;
           for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
-          cb.current.onLevel?.(Math.min(1, peak / 64));
-          // ~24 FPS анализа: на слабых телефонах держим UI отзывчивым (ТЗ §7).
-          if (now - lastTs < 40 || video.readyState < 2) return;
-          lastTs = now;
-          let d: Detection | null = null;
-          try {
-            d = detect(lm, video, now);
-          } catch {
-            d = null;
+          // Индикатор перерисовываем не чаще 20 раз в секунду и только при заметной разнице: каждый вызов — рендер экрана.
+          const level = Math.round(Math.min(1, peak / 64) * 32) / 32;
+          if (level !== lastLevel && now - levelTs >= 50) {
+            lastLevel = level;
+            levelTs = now;
+            cb.current.onLevel?.(level);
           }
-          missed = d ? 0 : missed + 1;
-          setStatus((s) => (missed > 20 ? "noface" : s === "noface" && d ? "ready" : s));
-          cb.current.onFrame?.(d, now);
-          paint(d);
+          // Анализ не чаще модели: пока кадр в работе, новые пропускаем. Потолок ~25 к/с, на слабых устройствах
+          // частота падает до ~15 к/с; в главном потоке оставляем ему больше половины времени. Превью идёт само.
+          if (busy || now - lastTs < gap || video.readyState < 2) return;
+          lastTs = now;
+          busy = true;
+          tracker
+            .detect(video, now)
+            .catch(() => ({ d: null, ms: cost }))
+            .then(({ d, ms }) => {
+              busy = false;
+              if (!alive) return;
+              cost = cost * 0.8 + ms * 0.2;
+              gap = tracker.kind === "worker" ? Math.min(66, Math.max(40, cost * 1.25)) : Math.max(50, cost * 2.5);
+              missed = d ? 0 : missed + 1;
+              setStatus((s) => (missed > 20 ? "noface" : s === "noface" && d ? "ready" : s));
+              cb.current.onFrame?.(d, now);
+              paint(d);
+            });
         };
         loop();
       })
@@ -81,8 +106,8 @@ export function LiveCamera({
 
     function paint(d: Detection | null) {
       const canvas = canvasRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
+      if (!canvas || !box.w) return;
+      const rect = { width: box.w, height: box.h };
       const dpr = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(rect.width * dpr)) {
         canvas.width = Math.round(rect.width * dpr);
@@ -118,6 +143,7 @@ export function LiveCamera({
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
+      ro.disconnect();
       src.disconnect();
     };
   }, [stream]);

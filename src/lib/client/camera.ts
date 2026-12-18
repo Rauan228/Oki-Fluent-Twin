@@ -1,7 +1,8 @@
 "use client";
 
-import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import { createMouthProbe, extractLipFrame, LIPS_INNER, LIPS_OUTER, type Detection, type MouthProbe } from "../lipFeatures";
+import { createLandmarker, MEDIAPIPE_FILES } from "./landmarker";
+import type { TrackerRequest, TrackerResponse } from "./lips.worker";
 
 // Камера, микрофон и трекинг губ. Поток запрашивается один раз после согласия и переиспользуется.
 
@@ -54,56 +55,151 @@ export function pickAudioMime(): string {
 }
 
 // --- MediaPipe ---
+// Трекинг идёт в Web Worker: модель на GPU через OffscreenCanvas (или CPU), главный поток только отдаёт кадры.
+// Нет воркера или OffscreenCanvas (Safari < 17) — тот же код в главном потоке.
 
-let landmarker: Promise<FaceLandmarker> | null = null;
+const MP_BASE = "/mediapipe";
 
-// WASM MediaPipe пишет служебное «INFO: Created TensorFlow Lite XNNPACK delegate» через console.error,
-// и Next.js в dev показывает это как ошибку. Глушим только такие строки.
-let infoMuted = false;
-function muteMediapipeInfo() {
-  if (infoMuted) return;
-  infoMuted = true;
-  const original = console.error;
-  console.error = (...args: unknown[]) => {
-    if (typeof args[0] === "string" && args[0].startsWith("INFO: ")) return;
-    original(...args);
+export interface Tracker {
+  kind: "worker" | "main";
+  /** Кадр видео → признаки губ; ms — сколько считала модель с признаками. */
+  detect(video: HTMLVideoElement, ts: number): Promise<{ d: Detection | null; ms: number }>;
+}
+
+let tracker: Promise<Tracker> | null = null;
+let workerTracker: Promise<Tracker> | null = null;
+
+/** Как MediaPipe решает, можно ли рисовать в OffscreenCanvas: Safari — только с 17-й версии. Плюс нужен VideoFrame. */
+function workerCapable() {
+  if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof VideoFrame === "undefined") return false;
+  const ua = navigator.userAgent;
+  if (!ua.includes("Safari") || ua.includes("Chrome")) return true;
+  const v = ua.match(/Version\/(\d+).*Safari/);
+  return !!v && Number(v[1]) >= 17;
+}
+
+/** Ответ воркера дольше этого — кадр считаем потерянным, чтобы цикл трекинга не встал. */
+const FRAME_TIMEOUT_MS = 2000;
+
+function startWorker(): Promise<Tracker> {
+  return new Promise((resolve, reject) => {
+    // Классический воркер (Turbopack грузит его чанки через importScripts): так же MediaPipe грузит свой wasm-загрузчик.
+    const worker = new Worker(new URL("./lips.worker.ts", import.meta.url));
+    type Result = { d: Detection | null; ms: number; failed?: boolean };
+    const waiting = new Map<number, (r: Result) => void>();
+    let seq = 0;
+    let ready = false;
+    let dead = false;
+    let bitmaps = false;
+    let failures = 0;
+    let main: Promise<Tracker> | null = null;
+    const settle = (id: number, r: Result) => {
+      waiting.get(id)?.(r);
+      waiting.delete(id);
+    };
+    const fail = (message: string) => {
+      worker.terminate();
+      if (!ready) return reject(new Error(message));
+      // Воркер упал на ходу (например, потерян контекст GPU): отпускаем ждущие кадры, следующий экран поднимет трекер заново.
+      dead = true;
+      for (const id of [...waiting.keys()]) settle(id, { d: null, ms: 0 });
+      tracker = workerTracker = null;
+    };
+    worker.onmessage = (e: MessageEvent<TrackerResponse>) => {
+      const m = e.data;
+      if (m.type === "result") settle(m.id, { d: m.d, ms: m.ms, failed: m.failed });
+      else if (m.type === "error") fail(m.message);
+      else {
+        ready = true;
+        resolve({
+          get kind() {
+            return main ? "main" : "worker";
+          },
+          async detect(video, ts) {
+            if (main) return (await main).detect(video, ts);
+            if (dead) return { d: null, ms: 0 };
+            // Кадр передаём без копирования. VideoFrame даёт те же пиксели рта, что и <video> в главном потоке;
+            // если браузер не умеет создать или передать его, переходим на ImageBitmap (признаки рта чуть иначе сглажены).
+            let image: VideoFrame | ImageBitmap | null = null;
+            const id = ++seq;
+            const done = new Promise<Result>((r) => waiting.set(id, r));
+            try {
+              image = bitmaps ? await createImageBitmap(video) : new VideoFrame(video);
+              worker.postMessage({ type: "frame", id, ts, image } satisfies TrackerRequest, [image]);
+            } catch {
+              image?.close();
+              bitmaps = true;
+              settle(id, { d: null, ms: 0 });
+            }
+            setTimeout(() => settle(id, { d: null, ms: FRAME_TIMEOUT_MS }), FRAME_TIMEOUT_MS);
+            const r = await done;
+            // Модель в воркере не принимает кадр (так бывает, если браузер не умеет VideoFrame в WebGL):
+            // три сбоя подряд — переходим на ImageBitmap, ещё три — на главный поток.
+            failures = r.failed ? failures + 1 : 0;
+            if (failures >= 3) {
+              failures = 0;
+              if (!bitmaps) bitmaps = true;
+              else {
+                main = mainTracker();
+                main.catch(() => undefined);
+                worker.terminate();
+              }
+            }
+            return { d: r.d, ms: r.ms };
+          },
+        });
+      }
+    };
+    worker.onerror = (e) => fail(e.message || "worker");
+    worker.postMessage({ type: "init", base: new URL(MP_BASE, location.href).href } satisfies TrackerRequest);
+  });
+}
+
+function loadWorkerTracker(): Promise<Tracker> {
+  workerTracker ??= workerCapable() ? startWorker() : Promise.reject(new Error("no worker"));
+  return workerTracker;
+}
+
+/** Трекер губ (один на вкладку). Сначала воркер, при сбое — главный поток. */
+export function loadTracker(): Promise<Tracker> {
+  if (!tracker) {
+    tracker = loadWorkerTracker().catch(() => mainTracker());
+    tracker.catch(() => (tracker = null));
+  }
+  return tracker;
+}
+
+/**
+ * Предзагрузка на экране согласия, до запроса доступа: модель и wasm качаются, компилируются и прогреваются
+ * в воркере заранее, чтобы превью камеры не замирало на инициализации. Без воркера только кладём файлы
+ * в HTTP-кеш: инициализация в главном потоке подвесила бы экран согласия, она начнётся по кнопке.
+ */
+export function preloadTracker() {
+  if (workerCapable()) {
+    void loadWorkerTracker().catch(() => undefined);
+    return;
+  }
+  for (const f of MEDIAPIPE_FILES) void fetch(`${MP_BASE}/${f}`).catch(() => undefined);
+}
+
+// Запасной путь: MediaPipe в главном потоке.
+
+async function mainTracker(): Promise<Tracker> {
+  const { landmarker: lm } = await createLandmarker(MP_BASE);
+  let probe: MouthProbe | null | undefined;
+  return {
+    kind: "main",
+    async detect(video, ts) {
+      const t = performance.now();
+      const res = lm.detectForVideo(video, ts);
+      if (probe === undefined) probe = createMouthProbe();
+      const d = extractLipFrame(res, { image: video, width: video.videoWidth, height: video.videoHeight, probe });
+      return { d, ms: performance.now() - t };
+    },
   };
 }
 
-export function loadLandmarker(): Promise<FaceLandmarker> {
-  if (!landmarker) {
-    muteMediapipeInfo();
-    landmarker = (async () => {
-      const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
-      const fileset = await FilesetResolver.forVisionTasks("/mediapipe");
-      const create = (delegate: "GPU" | "CPU") =>
-        FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: "/mediapipe/face_landmarker.task", delegate },
-          runningMode: "VIDEO",
-          numFaces: 1,
-          outputFaceBlendshapes: true,
-        });
-      try {
-        return await create("GPU");
-      } catch {
-        return await create("CPU");
-      }
-    })();
-    landmarker.catch(() => (landmarker = null));
-  }
-  return landmarker;
-}
-
 export { LIPS_INNER, LIPS_OUTER, type Detection } from "../lipFeatures";
-
-let probe: MouthProbe | null | undefined;
-
-/** Трекинг кадра. Признаки считает общий модуль lipFeatures — тот же код гоняет стенд scripts/lips. */
-export function detect(lm: FaceLandmarker, video: HTMLVideoElement, ts: number): Detection | null {
-  const res = lm.detectForVideo(video, ts);
-  if (probe === undefined) probe = createMouthProbe();
-  return extractLipFrame(res, { image: video, width: video.videoWidth, height: video.videoHeight, probe });
-}
 
 /** Рисует контур губ. Координаты нормализованы к кадру видео; fit — как видео вписано в canvas (object-cover). */
 export function drawLips(

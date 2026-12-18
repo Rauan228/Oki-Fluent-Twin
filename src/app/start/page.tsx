@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Btn, Card, Icon, Screen, Spinner } from "@/components/ui";
-import { loadLandmarker, requestStream } from "@/lib/client/camera";
+import { loadTracker, preloadTracker, requestStream } from "@/lib/client/camera";
 import { loadIntegrations } from "@/lib/client/pipeline";
 import { flow, useFlow } from "@/lib/client/store";
 import { randomPhraseId } from "@/lib/phrases";
@@ -16,6 +16,9 @@ export default function ConsentPage() {
   const [agreed, setAgreed] = useState(false);
   const [state, setState] = useState<"idle" | "asking" | "denied" | "unsupported">("idle");
 
+  // Модель трекинга губ (~7 МБ) качаем и прогреваем, пока человек читает экран: к превью она уже готова.
+  useEffect(preloadTracker, []);
+
   const enable = async () => {
     if (!agreed) return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -23,7 +26,7 @@ export default function ConsentPage() {
       return;
     }
     setState("asking");
-    void loadLandmarker().catch(() => undefined);
+    void loadTracker().catch(() => undefined);
     void loadIntegrations();
     try {
       await requestStream();
