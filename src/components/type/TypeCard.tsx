@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/ui";
+import { useLang, useT } from "@/lib/client/lang";
 import { track } from "@/lib/client/track";
-import { AXES, codeLabel, DISCLAIMER, familyOf, LETTER_LABEL, TYPES, typeTitle } from "@/lib/speakingTypes";
-import type { AccentDna, SpeakingType, TypeLetter } from "@/lib/types";
+import { codeLabel, familyOf, typeInfo, typeTitle } from "@/lib/speakingTypes";
+import type { AccentDna, SpeakingType } from "@/lib/types";
 
 // Карточка Speaking Type (docs/LEARNING-TYPE.md §5.2): плитки букв, кот семейства, «Почему так», тип × акцент.
-
-const STRENGTH = { clear: "явно", lean: "скорее", edge: "на грани" };
 
 export function FamilyCat({ code, className = "" }: { code: string; className?: string }) {
   const fam = familyOf(code);
@@ -20,6 +19,7 @@ export function FamilyCat({ code, className = "" }: { code: string; className?: 
 }
 
 export function TypeTiles({ type }: { type: SpeakingType }) {
+  const t = useT();
   const fam = familyOf(type.code);
   return (
     <div className="grid grid-cols-4 gap-2">
@@ -37,7 +37,7 @@ export function TypeTiles({ type }: { type: SpeakingType }) {
                 {a.letter}
               </span>
             )}
-            <span className="text-center text-[12px] font-extrabold leading-tight text-ink-soft">{hidden ? AXES.tone.title : LETTER_LABEL[a.letter as TypeLetter]}</span>
+            <span className="text-center text-[12px] font-extrabold leading-tight text-ink-soft">{hidden ? t.type.axes.tone : t.type.letters[a.letter]}</span>
           </div>
         );
       })}
@@ -47,9 +47,11 @@ export function TypeTiles({ type }: { type: SpeakingType }) {
 
 export function TypeCard({ type, dna }: { type: SpeakingType; dna?: AccentDna }) {
   const [why, setWhy] = useState(false);
-  const fam = familyOf(type.code);
-  const info = type.partial ? undefined : TYPES[type.code];
-  const title = typeTitle(type.code);
+  const lang = useLang();
+  const t = useT();
+  const fam = familyOf(type.code, lang);
+  const info = type.partial ? undefined : typeInfo(type.code, lang);
+  const title = typeTitle(type.code, lang);
   const gap = type.axes.find((a) => a.gap && !(type.partial && a.axis === "tone"))?.gap;
   const region = dna?.regions[0];
   return (
@@ -69,8 +71,8 @@ export function TypeCard({ type, dna }: { type: SpeakingType; dna?: AccentDna })
       {gap && <p className="mt-2 rounded-2xl bg-butter px-3 py-2 text-[15px] font-extrabold leading-snug">{gap}</p>}
       {info && (
         <div className="mt-2 grid gap-1 text-[15px] font-bold leading-snug">
-          <p><span className="font-black">Сила:</span> {info.strength}</p>
-          <p><span className="font-black">Что тренировать:</span> {info.practice}</p>
+          <p><span className="font-black">{t.type.card.strengthLabel}</span> {info.strength}</p>
+          <p><span className="font-black">{t.type.card.practiceLabel}</span> {info.practice}</p>
         </div>
       )}
       {type.badges.length > 0 && (
@@ -82,7 +84,8 @@ export function TypeCard({ type, dna }: { type: SpeakingType; dna?: AccentDna })
       )}
       {region && (
         <p className="mt-2 text-[15px] font-extrabold leading-snug">
-          Тип × акцент: {title} · {region.name} {region.pct}%{dna?.enemy ? ` · главный вызов ${dna.enemy}` : ""}
+          {t.type.card.typeAccent(title, region.name, region.pct)}
+          {dna?.enemy ? t.type.card.typeAccentEnemy(dna.enemy) : ""}
         </p>
       )}
       <button
@@ -93,7 +96,7 @@ export function TypeCard({ type, dna }: { type: SpeakingType; dna?: AccentDna })
         aria-expanded={why}
         className="mt-2 flex min-h-11 items-center gap-1.5 text-[16px] font-extrabold text-orange"
       >
-        <span className={`inline-block transition-transform ${why ? "rotate-90" : ""}`}>▸</span> Почему так
+        <span className={`inline-block transition-transform ${why ? "rotate-90" : ""}`}>▸</span> {t.type.card.why}
       </button>
       {why && (
         <ul className="grid gap-1.5">
@@ -102,26 +105,27 @@ export function TypeCard({ type, dna }: { type: SpeakingType; dna?: AccentDna })
             .map((a) => (
               <li key={a.axis} className="rounded-2xl bg-cream-2 px-3 py-2 text-[14px] font-bold leading-snug">
                 <span className="font-black">
-                  {AXES[a.axis].title}: {LETTER_LABEL[a.letter]} ({STRENGTH[a.strength]})
+                  {t.type.axes[a.axis]}: {t.type.letters[a.letter]} ({t.type.strength[a.strength]})
                 </span>
                 <br />
-                {a.evidence.length ? a.evidence.join(" · ") : "Данных нет — взяли значение по умолчанию"}
+                {a.evidence.length ? a.evidence.join(" · ") : t.type.card.noData}
               </li>
             ))}
         </ul>
       )}
       {type.partial && (
         <p className="mt-2 flex items-center gap-1.5 text-[15px] font-extrabold text-ink-soft">
-          <Icon name="lock" className="size-5" /> 4-ю букву откроет тренировка
+          <Icon name="lock" className="size-5" /> {t.type.card.locked}
         </p>
       )}
-      <p className="mt-1 text-[13px] font-semibold text-ink-soft">{DISCLAIMER}</p>
+      <p className="mt-1 text-[13px] font-semibold text-ink-soft">{t.type.disclaimer}</p>
     </div>
   );
 }
 
 /** Плашка типа в челлендже: кот семейства + имя и код. */
 export function TypePlate({ code, caption = "Speaking Type" }: { code: string; caption?: string }) {
+  const lang = useLang();
   const fam = familyOf(code);
   return (
     <div className={`flex items-center gap-3 rounded-[22px] border-2 ${fam.border} bg-cream-2 p-2 pr-4`} data-testid="type-plate">
@@ -129,7 +133,7 @@ export function TypePlate({ code, caption = "Speaking Type" }: { code: string; c
       <div className="min-w-0 text-left">
         <p className="text-[13px] font-extrabold text-ink-soft">{caption}</p>
         <p className="truncate text-[19px] font-black leading-tight">
-          {typeTitle(code)} <span className="text-ink-soft">· {codeLabel(code)}</span>
+          {typeTitle(code, lang)} <span className="text-ink-soft">· {codeLabel(code)}</span>
         </p>
       </div>
     </div>

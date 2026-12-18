@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { computeSpeakingType } from "@/lib/speakingType";
-import { isTypeCode, TYPES } from "@/lib/speakingTypes";
+import { isTypeCode, typeInfo } from "@/lib/speakingTypes";
 import type { Assessment, LipFrame } from "@/lib/types";
 
 const demo = JSON.parse(readFileSync("public/demo/manifest.json", "utf8")) as { assessment: Assessment; frames: LipFrame[] };
@@ -14,7 +14,7 @@ describe("Speaking Type", () => {
     expect(partial.code).toHaveLength(3);
     const full = computeSpeakingType({ ...base, assessment: demo.assessment, frames: demo.frames, reveal4: true, coach: [{ close: 60 }] });
     expect(full.code).toHaveLength(4);
-    expect(isTypeCode(full.code) && TYPES[full.code]).toBeTruthy();
+    expect(isTypeCode(full.code) && typeInfo(full.code, "ru")).toBeTruthy();
   });
 
   it("детерминирован и слушается переключателя тона", () => {

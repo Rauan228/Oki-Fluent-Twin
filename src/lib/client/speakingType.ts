@@ -3,6 +3,7 @@
 import { computeSpeakingType } from "../speakingType";
 import { SPEAKING_TYPE_ON } from "../speakingTypes";
 import type { TwinLang, TypeAxis } from "../types";
+import { getLang } from "./lang";
 import { flow, type TypeSignals } from "./store";
 import { track } from "./track";
 
@@ -27,6 +28,7 @@ export function recomputeType() {
     langsTried: sig.langsTried.length,
     similarity: s.twin.data?.similarity,
     reveal4: sig.reveal4,
+    lang: getLang(),
   });
   const prev = s.speakingType;
   flow.set({ speakingType });

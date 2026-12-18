@@ -1,3 +1,4 @@
+import { dict, type Dict, type Lang } from "./i18n";
 import { wordPhonemes, TARGET_PHONEMES } from "./phrases";
 import { answerLabel, AXES } from "./speakingTypes";
 import type { Assessment, AxisResult, LipFrame, QuizAnswers, SpeakingType, TypeAxis, TypeLetter, TypeStrength } from "./types";
@@ -32,25 +33,23 @@ export interface TypeInput {
   similarity?: number;
   /** Четвёртая буква открыта (после коуча или на шеринге). */
   reveal4: boolean;
+  /** Язык строк «Почему так» и значков. Нет — русский. */
+  lang?: Lang;
 }
+
+type Ev = Dict["type"]["ev"];
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const lin = (v: number, [a, span]: number[]) => clamp01((v - a) / span);
-const fmt = (v: number) => v.toFixed(1).replace(".", ",");
+const fmt = (v: number, lang: Lang) => v.toFixed(1).replace(".", dict(lang).common.decimal);
+const langOf = (i: TypeInput): Lang => i.lang ?? "ru";
+const evOf = (i: TypeInput): Ev => dict(langOf(i)).type.ev;
 /** Расхождение «ты думаешь / запись показала»: ответ и замер далеко и замер явно по другую сторону от середины. */
 function isGap(rec: number | undefined, quiz: number | undefined): boolean {
   return rec !== undefined && quiz !== undefined && Math.abs(rec - quiz) >= TYPE_CONFIG.gap && Math.abs(rec - 0.5) >= 0.1 && rec >= 0.5 !== quiz >= 0.5;
 }
 
 const VOWEL = /^[aeiouɪʊəɚɝɛæʌɑɔ]/;
-
-function plural(n: number, one: string, few: string, many: string): string {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
 
 /** Слоги слова: начала групп гласных в фонемах (aʊ, a+ɪ — один слог). */
 export function syllables(word: string): number {
@@ -93,15 +92,16 @@ function decide(axis: TypeAxis, parts: AxisResult["parts"], value: number | unde
   return { axis, letter, value: Math.round(v * 100) / 100, strength, parts, evidence, ...(gap && { gap }) };
 }
 
-function quizEvidence(axis: TypeAxis, quiz: QuizAnswers): string[] {
-  const label = answerLabel(axis, quiz[axis]);
-  return label ? [`Ответ: «${label}»`] : [];
+function quizEvidence(axis: TypeAxis, i: TypeInput): string[] {
+  const label = answerLabel(axis, i.quiz[axis], langOf(i));
+  return label ? [evOf(i).answer(label)] : [];
 }
 
 function tempoAxis(i: TypeInput): AxisResult {
   const c = TYPE_CONFIG.tempo;
   const words = i.assessment?.words ?? [];
   const ev: string[] = [];
+  const t = evOf(i);
   let rec: number | undefined;
   if (words.length >= 3 && !i.assessment?.mock) {
     const span = words[words.length - 1].end - words[0].start;
@@ -117,13 +117,13 @@ function tempoAxis(i: TypeInput): AxisResult {
     const o = i.assessment!.overall;
     const balance = clamp01(0.5 + (o.fluency - o.accuracy) / 40);
     rec = c.w.tempo * tempo + c.w.smooth * smooth + c.w.balance * balance;
-    ev.push(`Темп ${fmt(rate)} слога/с, пауз внутри фраз: ${hes}`);
-  } else if (i.assessment?.mock) ev.push("Оценщик в режиме мока — темп по ответу");
+    ev.push(t.tempo(fmt(rate, langOf(i)), hes));
+  } else if (i.assessment?.mock) ev.push(t.tempoMock);
   const parts = { rec, quiz: i.quiz.tempo };
   let gap: string | undefined;
   if (isGap(rec, parts.quiz))
-    gap = parts.quiz! > rec! ? "Ты думаешь, что говоришь не останавливаясь, а запись показала аккуратный темп" : "Ты думаешь, что тормозишь, а запись показала ровный поток";
-  return decide("tempo", parts, mix(parts, c.mix), "F", [...ev, ...quizEvidence("tempo", i.quiz)], gap);
+    gap = parts.quiz! > rec! ? t.tempoGapFast : t.tempoGapSlow;
+  return decide("tempo", parts, mix(parts, c.mix), "F", [...ev, ...quizEvidence("tempo", i)], gap);
 }
 
 function mouthAxis(i: TypeInput): AxisResult {
@@ -132,6 +132,7 @@ function mouthAxis(i: TypeInput): AxisResult {
   const frames = i.frames ?? [];
   const off = i.avOffset ?? 0;
   const ev: string[] = [];
+  const t = evOf(i);
   let rec: number | undefined;
   if (words.length && frames.length >= c.minFrames && !i.noFace) {
     const s0 = words[0].start - off;
@@ -167,18 +168,18 @@ function mouthAxis(i: TypeInput): AxisResult {
         sw += c.w[k];
       }
       rec = s / sw;
-      const bits = [`челюсть двигается ${jaw >= 0.5 ? "активно" : "мало"}`];
-      if (round !== undefined) bits.push(`на /w/ губы округлялись ${round >= 0.5 ? "хорошо" : "слабо"}`);
-      if (judged) bits.push(`верных форм губ ${ok} из ${judged}`);
+      const bits = [t.jaw(jaw >= 0.5)];
+      if (round !== undefined) bits.push(t.round(round >= 0.5));
+      if (judged) bits.push(t.forms(ok, judged));
       ev.push(bits.join(", ").replace(/^./, (ch) => ch.toUpperCase()));
     }
   }
-  if (rec === undefined) ev.push("Камера не разглядела губы — взяли ответ");
+  if (rec === undefined) ev.push(t.noLips);
   const parts = { rec, quiz: i.quiz.mouth };
   let gap: string | undefined;
   if (isGap(rec, parts.quiz))
-    gap = parts.quiz! < rec! ? "Ты сказал «покерфейс», а камера видит актёра 🎭" : "Ты думаешь, что весь в мимике, а камера видит экономные губы";
-  return decide("mouth", parts, mix(parts, c.mix), "A", [...ev, ...quizEvidence("mouth", i.quiz)], gap);
+    gap = parts.quiz! < rec! ? t.mouthGapActor : t.mouthGapMin;
+  return decide("mouth", parts, mix(parts, c.mix), "A", [...ev, ...quizEvidence("mouth", i)], gap);
 }
 
 function startAxis(i: TypeInput): AxisResult {
@@ -200,18 +201,19 @@ function startAxis(i: TypeInput): AxisResult {
       sw += c.w[k];
     }
     rec = s / sw;
-    ev.push(`Начало речи через ${fmt(words[0].start)} с, перезаписей: ${i.retakes}`);
+    ev.push(evOf(i).start(fmt(words[0].start, langOf(i)), i.retakes));
   }
   const parts = { rec, quiz: i.quiz.start };
-  return decide("start", parts, mix(parts, c.mix), "B", [...ev, ...quizEvidence("start", i.quiz)]);
+  return decide("start", parts, mix(parts, c.mix), "B", [...ev, ...quizEvidence("start", i)]);
 }
 
 function toneAxis(i: TypeInput): AxisResult {
   const c = TYPE_CONFIG.tone;
   const ev: string[] = [];
+  const t = evOf(i);
   if (i.toneOverride) {
     const v = i.toneOverride === "H" ? c.override : 1 - c.override;
-    return decide("tone", { behavior: v }, v, "S", [`Ты сам выбрал тон «${i.toneOverride === "H" ? "Строже" : "Мягче"}»`]);
+    return decide("tone", { behavior: v }, v, "S", [t.toneChosen(dict(langOf(i)).type.tone[i.toneOverride])]);
   }
   let behavior: number | undefined;
   const n = i.coach.length;
@@ -225,20 +227,21 @@ function toneAxis(i: TypeInput): AxisResult {
     });
     const grind = clamp01((n - 1) / 3);
     behavior = fails ? 0.6 * (retries / fails) + 0.4 * grind : grind;
-    ev.push(fails ? `После неудачных попыток повторил ${retries} из ${fails}` : `Попыток в тренировке: ${n}`);
+    ev.push(fails ? t.retries(retries, fails) : t.attempts(n));
   }
   const parts = { quiz: i.quiz.tone, behavior };
-  return decide("tone", parts, mix(parts, c.mix), "S", [...quizEvidence("tone", i.quiz), ...ev]);
+  return decide("tone", parts, mix(parts, c.mix), "S", [...quizEvidence("tone", i), ...ev]);
 }
 
 function badges(i: TypeInput): SpeakingType["badges"] {
   const out: SpeakingType["badges"] = [];
+  const t = dict(langOf(i)).type.badges;
   const first = i.coach[0]?.close;
   const last = i.coach[i.coach.length - 1]?.close;
-  if (i.coach.length >= 3 && last - first >= 15) out.push({ id: "grit", text: `Упорство: +${last - first}% за ${i.coach.length} ${plural(i.coach.length, "попытку", "попытки", "попыток")}` });
-  if (i.langsTried >= 2) out.push({ id: "polyglot", text: `Полиглот: двойник на ${i.langsTried + 1} языках` });
-  if (i.twinPlays >= 3) out.push({ id: "melomane", text: `Меломан: слушал двойника ${i.twinPlays} ${plural(i.twinPlays, "раз", "раза", "раз")}` });
-  if ((i.similarity ?? 0) >= 70) out.push({ id: "voice", text: `Двойник похож на тебя на ${i.similarity}% (оценка модели)` });
+  if (i.coach.length >= 3 && last - first >= 15) out.push({ id: "grit", text: t.grit(last - first, i.coach.length) });
+  if (i.langsTried >= 2) out.push({ id: "polyglot", text: t.polyglot(i.langsTried + 1) });
+  if (i.twinPlays >= 3) out.push({ id: "melomane", text: t.melomane(i.twinPlays) });
+  if ((i.similarity ?? 0) >= 70) out.push({ id: "voice", text: t.voice(i.similarity!) });
   return out.slice(0, 2);
 }
 
