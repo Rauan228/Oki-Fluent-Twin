@@ -15,7 +15,8 @@ export function hintFor(phoneme: string, verdict: LipVerdict, heard?: string): s
   const heardPart = heard && heard !== phoneme ? `Вышло /${heard}/. ` : "";
   switch (phoneme) {
     case "w":
-      if (verdict === "lip-teeth") return "Губа коснулась зубов — вышло /v/. Для /w/ округли губы.";
+      // Модель видит «не округлил, нижняя губа поджата», а касание зубов прямо не меряет — формулируем так.
+      if (verdict === "lip-teeth") return "Губы остались плоскими, без трубочки — поэтому выходит похоже на /v/. Вытяни губы вперёд, как в «у».";
       return `${heardPart}Для /w/ вытяни губы трубочкой, как в «у», и сразу раскрой.`;
     case "v":
       if (verdict === "rounded") return "Губы округлились — вышло похоже на /w/. Для /v/ прикуси нижнюю губу верхними зубами.";
