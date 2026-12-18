@@ -9,7 +9,8 @@ export const maxDuration = 120;
 
 // POST /api/twin/voice — живая запись → клон → голос двойника с эталонным произношением (ТЗ §5.5 T-1…T-3).
 export async function POST(req: Request) {
-  const form = await req.formData();
+  const form = await req.formData().catch(() => null);
+  if (!form) return jsonError(400, "multipart form required");
   const phraseId = form.get("phraseId");
   const sessionId = form.get("sessionId");
   if (!isPhraseId(phraseId) || !isSessionId(sessionId)) return jsonError(400, "bad input");

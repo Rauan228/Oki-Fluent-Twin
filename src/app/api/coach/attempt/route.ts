@@ -9,7 +9,8 @@ export const maxDuration = 60;
 
 // POST /api/coach/attempt — попытка одного слова → оценка фонем (ТЗ §5.6 C-2).
 export async function POST(req: Request) {
-  const form = await req.formData();
+  const form = await req.formData().catch(() => null);
+  if (!form) return jsonError(400, "multipart form required");
   const word = String(form.get("word") ?? "").replace(/[^A-Za-z']/g, "");
   if (!word || word.length > 24) return jsonError(400, "bad word");
   const wav = await fileBuffer(form, "wav", 600_000);

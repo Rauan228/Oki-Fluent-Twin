@@ -12,7 +12,8 @@ export const maxDuration = 60;
 
 // POST /api/assess — WAV 16 кГц + phraseId → оценки слов и фонем с таймкодами (ТЗ §8.3).
 export async function POST(req: Request) {
-  const form = await req.formData();
+  const form = await req.formData().catch(() => null);
+  if (!form) return jsonError(400, "multipart form required");
   const phraseId = form.get("phraseId");
   if (!isPhraseId(phraseId)) return jsonError(400, "unknown phrase");
   const wav = await fileBuffer(form, "wav", MAX_WAV_BYTES);
