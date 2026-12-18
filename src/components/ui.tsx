@@ -189,7 +189,7 @@ export function DemoBadge() {
   return (
     <span className="flex flex-col items-center gap-1">
       <Pill>Демо без камеры</Pill>
-      {note && <span title={note}><MockBadge>синтетический пример, голоса «до» и «после» разные</MockBadge></span>}
+      {note && <span title={note}><MockBadge>кот Oki с иллюстрации и 3D-ртом, озвучка синтезатором, голоса «до» и «после» разные</MockBadge></span>}
     </span>
   );
 }
