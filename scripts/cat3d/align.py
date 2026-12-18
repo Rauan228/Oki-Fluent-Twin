@@ -4,9 +4,10 @@
 Piper умеет отдавать длительности фонем (include_alignments), но исходные файлы синтезированы со случайным
 шумом длительностей. Поэтому синтезируем эталон тем же голосом без шума, знаем его границы фонем и переносим их
 на настоящий звук через DTW по MFCC. «Оригинал» выравниваем по словам (границы слов в манифесте точные),
-«двойника» — целиком.
+«двойника» — по предложениям. Двойник — клон другим голосом, поэтому для него сравниваем не MFCC, а признаки
+энкодера Whisper (почти не зависят от голоса; faster-whisper small, локально, без API).
 
-Запуск (нужны numpy, scipy, piper-tts[alignment] и голоса из make-synthetic-demo.py):
+Запуск (нужны numpy, scipy, piper-tts[alignment], faster-whisper и голоса из make-synthetic-demo.py):
   <venv>/bin/python scripts/cat3d/align.py <папка-с-голосами> public/demo scripts/cat3d/timings.json
 """
 
@@ -77,6 +78,41 @@ def dtw_map(ref: np.ndarray, tgt: np.ndarray):
     path = np.array(path[::-1])
     ri, tj = path[:, 0] * HOP, path[:, 1] * HOP
     return lambda t: float(np.interp(t, ri, tj))
+
+
+def whisper_dtw_map(ref: np.ndarray, tgt: np.ndarray):
+    """DTW по признакам энкодера Whisper (20 мс): эталон и цель — разные голоса."""
+    try:
+        import ctranslate2
+        from faster_whisper import WhisperModel
+        from scipy.signal import resample_poly
+    except ImportError:
+        return dtw_map(ref, tgt)
+    global _WM
+    if "_WM" not in globals():
+        _WM = WhisperModel("small", device="cpu", compute_type="int8")
+
+    def enc(a):
+        a16 = resample_poly(a / 32768, 320, 441).astype(np.float32)
+        feats = _WM.feature_extractor(np.pad(a16, (0, max(0, 16000 * 30 - len(a16)))))[:, :3000]
+        out = _WM.model.encode(ctranslate2.StorageView.from_array(feats[None].astype(np.float32)), to_cpu=True)
+        e = np.array(out)[0][: int(len(a16) / 16000 / 0.02) + 1]
+        return e / (np.linalg.norm(e, axis=1, keepdims=True) + 1e-6)
+
+    cost = 1 - enc(ref) @ enc(tgt).T
+    n, m = cost.shape
+    acc = np.full((n + 1, m + 1), np.inf)
+    acc[0, 0] = 0
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            acc[i, j] = cost[i - 1, j - 1] + min(acc[i - 1, j - 1], acc[i - 1, j] + 0.05, acc[i, j - 1] + 0.05)
+    i, j, path = n, m, []
+    while i > 0 and j > 0:
+        path.append((i - 1, j - 1))
+        k = np.argmin([acc[i - 1, j - 1], acc[i - 1, j], acc[i, j - 1]])
+        i, j = (i - 1, j - 1) if k == 0 else (i - 1, j) if k == 1 else (i, j - 1)
+    p = np.array(path[::-1])
+    return lambda t: float(np.interp(t, p[:, 0] * 0.02, p[:, 1] * 0.02))
 
 
 def synth(voice: PiperVoice, text: str, length_scale=1.0):
@@ -171,20 +207,51 @@ for text, w in zip(RU, manifest["assessment"]["words"]):
     words.append({"text": w["text"], "start": r3(w["start"]), "end": r3(w["end"]), "phones": out})
 result["original"] = words
 
-# «Двойник»: целая фраза одним куском.
+# «Двойник»: каждое предложение отдельно, тишина по краям срезана с обеих сторон —
+# у клона длинные паузы (до 1,5 с между предложениями), и цельный DTW на них «плыл».
 twin = read_wav(DEMO / "twin.wav")
 en = PiperVoice.load(str(VOICES / "en_US-ryan-high.onnx"), include_alignments=True)
-ref, phones = synth(en, EN)
-to_t = dtw_map(ref, twin)
-groups = merge(phones)
-assert len(groups) == 9, groups
-# В twin.wav нет тишины в начале: эталонная «^» съедает начало /w/ — первую фонему ставим на начало звука.
-first = groups[0][0]
-first[1] = min(first[1], 0.0) if onset(twin) < 0.02 else first[1]
+sentences = [x.strip() for x in EN.replace(". ", ".|").split("|")]
+
+
+def speech_runs(a: np.ndarray, gap=0.45, thr=300.0):
+    """Куски речи, разделённые паузами длиннее gap (по огибающей 10 мс)."""
+    hop = int(0.01 * RATE)
+    on = [np.sqrt(np.mean(a[i : i + hop] ** 2)) > thr for i in range(0, len(a) - hop, hop)]
+    runs, start, last = [], None, None
+    for k, v in enumerate(on):
+        if v:
+            if start is None:
+                start = k
+            elif (k - last) * 0.01 > gap:
+                runs.append((start, last + 1))
+                start = k
+            last = k
+    if start is not None:
+        runs.append((start, last + 1))
+    return [(a0 * hop, a1 * hop) for a0, a1 in runs]
+
+
+runs = speech_runs(twin)
+if len(runs) != len(sentences):  # паузы не совпали с предложениями — одним куском
+    runs = [(runs[0][0], runs[-1][1])]
+    sentences = [EN]
 words = []
-for text, g in zip(EN.split(), groups):
-    out = [{"p": p, "start": r3(to_t(s) if s > 0 else onset(twin)), "end": r3(to_t(e))} for p, s, e in g]
-    words.append({"text": text, "start": out[0]["start"], "end": out[-1]["end"], "phones": out})
+texts = EN.split()
+for sent, (t0, t1) in zip(sentences, runs):
+    ref, phones = synth(en, sent)
+    a, b = trim_offset(ref)
+    ref = ref[a:b]
+    phones = [[p, s - a / RATE, e - a / RATE] for p, s, e in phones]
+    to_t = whisper_dtw_map(ref, twin[t0:t1])
+    base = t0 / RATE
+    for gi, g in enumerate(merge(phones)):
+        text = texts[len(words)]
+        out = [{"p": p, "start": r3(base + max(0.0, to_t(max(0.0, s)))), "end": r3(base + to_t(max(0.0, e)))} for p, s, e in g]
+        if gi == 0:
+            out[0]["start"] = r3(base)  # предложение начинается с первого звука: эталонная «^» срезана
+        words.append({"text": text, "start": out[0]["start"], "end": out[-1]["end"], "phones": out})
+assert len(words) == 9, [w["text"] for w in words]
 result["twin"] = words
 
 OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1))

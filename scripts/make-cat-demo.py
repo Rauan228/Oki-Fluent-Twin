@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Демо-набор «Смотреть пример»: говорящий кот Oki с нашей иллюстрации и 3D-ртом.
 
-Звук не трогаем: audio из public/demo/original.mp4 и public/demo/twin.wav остаётся как есть.
+Звук не трогаем: audio из public/demo/original.mp4 и public/demo/twin.wav остаётся как есть
+(twin.wav — клон голоса «оригинала», делает scripts/make-demo-twin.mts).
 1. Пофонемные тайминги — scripts/cat3d/timings.json (пересчёт: --align <python-с-piper> <папка-голосов>).
 2. Фонемы → виземы с плавной коартикуляцией (доминантные функции Коэна — Массаро), 24 кадра/с;
    лёгкие повороты головы на 2–3° и покачивание в такт речи.
@@ -170,10 +171,17 @@ for w, tw in zip(manifest["assessment"]["words"], timings["original"]):
         k += n
 
 manifest["frames"] = json.loads((work / "lips.json").read_text())
+# Двойник — клон голоса «оригинала» (scripts/make-demo-twin.mts): оценки судьи оттуда.
+judge_path = CAT3D / "twin-judge.json"
+judge = json.loads(judge_path.read_text()) if judge_path.exists() else {}
+twin_score = judge.get("score", manifest["twin"].get("score", 96))
+manifest["twin"]["score"] = twin_score
+if "similarity" in judge:
+    manifest["twin"]["similarity"] = judge["similarity"]
 manifest["twin"]["words"] = [
-    {"text": w["text"], "score": 96, "start": w["start"], "end": w["end"], "phonemes": []} for w in timings["twin"]
+    {"text": w["text"], "score": twin_score, "start": w["start"], "end": w["end"], "phonemes": []} for w in timings["twin"]
 ]
 manifest["twinVideo"] = "twin.mp4"
-manifest["synthetic"] = "Пример: кот Oki с иллюстрации с 3D-ртом, озвучка синтезатором, голоса «до» и «после» разные. Живой пример запишем после подключения ключей."
+manifest["synthetic"] = "Пример: кот Oki, голос сгенерирован синтезатором; двойник — клон этого же голоса, как в настоящем режиме."
 (DEMO / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False))
 print("ok", DEMO, "work:", work)

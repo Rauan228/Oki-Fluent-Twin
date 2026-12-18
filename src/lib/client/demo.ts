@@ -16,7 +16,7 @@ export interface DemoManifest {
   frames: LipFrame[];
   assessment: Assessment;
   accentDna?: AccentDna;
-  twin: { audio: string; words?: WordResult[]; score?: number };
+  twin: { audio: string; words?: WordResult[]; score?: number; similarity?: number };
   twinVideo?: string;
   coach?: CoachAttempt[];
   langs?: string[];
@@ -43,7 +43,7 @@ export async function startDemo(): Promise<void> {
     assess: { status: "done", data: m.assessment },
     findings,
     dna: m.accentDna ? { status: "done", data: m.accentDna } : { status: "idle" },
-    twin: { status: "done", data: { audioUrl: DEMO_BASE + m.twin.audio, words: m.twin.words, score: m.twin.score } },
+    twin: { status: "done", data: { audioUrl: DEMO_BASE + m.twin.audio, words: m.twin.words, score: m.twin.score, similarity: m.twin.similarity } },
     video: m.twinVideo ? { status: "ready", url: DEMO_BASE + m.twinVideo } : { status: "failed" },
     demoCoach: m.coach ?? DEFAULT_COACH,
     demoNote: m.synthetic,

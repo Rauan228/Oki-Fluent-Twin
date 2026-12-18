@@ -1,0 +1,360 @@
+{
+ "text": "Wow, what a wonderful view. We were very well.",
+ "chosen": 1,
+ "score": 79,
+ "similarity": 74,
+ "wClean": true,
+ "wordWow": true,
+ "candidates": [
+  {
+   "i": 0,
+   "clean": true,
+   "w": [
+    {
+     "word": "Wow,",
+     "score": 98
+    },
+    {
+     "word": "what",
+     "score": 96
+    },
+    {
+     "word": "wonderful",
+     "score": 96
+    },
+    {
+     "word": "We",
+     "score": 98
+    },
+    {
+     "word": "were",
+     "score": 95
+    },
+    {
+     "word": "well.",
+     "score": 96
+    }
+   ],
+   "pron": 79,
+   "similarity": 74,
+   "assessPron": 92
+  },
+  {
+   "i": 1,
+   "clean": true,
+   "w": [
+    {
+     "word": "Wow,",
+     "score": 97
+    },
+    {
+     "word": "what",
+     "score": 96
+    },
+    {
+     "word": "wonderful",
+     "score": 97
+    },
+    {
+     "word": "We",
+     "score": 98
+    },
+    {
+     "word": "were",
+     "score": 95
+    },
+    {
+     "word": "well.",
+     "score": 97
+    }
+   ],
+   "pron": 92,
+   "similarity": 55,
+   "assessPron": 95
+  },
+  {
+   "i": 2,
+   "clean": false,
+   "w": [
+    {
+     "word": "Wow,",
+     "score": 68,
+     "heard": "ʋ"
+    },
+    {
+     "word": "what",
+     "score": 93
+    },
+    {
+     "word": "wonderful",
+     "score": 92
+    },
+    {
+     "word": "We",
+     "score": 96
+    },
+    {
+     "word": "were",
+     "score": 94
+    },
+    {
+     "word": "well.",
+     "score": 94
+    }
+   ],
+   "pron": 84,
+   "similarity": 65,
+   "assessPron": 93
+  }
+ ],
+ "assessment": {
+  "words": [
+   {
+    "text": "Wow,",
+    "score": 96,
+    "start": 0,
+    "end": 0.800000011920929,
+    "phonemes": [
+     {
+      "ipa": "w",
+      "score": 98,
+      "start": 0,
+      "end": 0.184
+     },
+     {
+      "ipa": "aʊ",
+      "score": 96,
+      "start": 0.184,
+      "end": 0.8
+     }
+    ]
+   },
+   {
+    "text": "what",
+    "score": 91,
+    "start": 0.800000011920929,
+    "end": 1.0399999618530273,
+    "phonemes": [
+     {
+      "ipa": "w",
+      "score": 96,
+      "start": 0.8,
+      "end": 0.867
+     },
+     {
+      "ipa": "ʌ",
+      "score": 91,
+      "start": 0.867,
+      "end": 0.945
+     },
+     {
+      "ipa": "t",
+      "score": 91,
+      "start": 0.945,
+      "end": 1.04
+     }
+    ]
+   },
+   {
+    "text": "a",
+    "score": 95,
+    "start": 1.0399999618530273,
+    "end": 1.4600000381469727,
+    "phonemes": [
+     {
+      "ipa": "ə",
+      "score": 95,
+      "start": 1.04,
+      "end": 1.46
+     }
+    ]
+   },
+   {
+    "text": "wonderful",
+    "score": 88,
+    "start": 1.4600000381469727,
+    "end": 1.7799999713897705,
+    "phonemes": [
+     {
+      "ipa": "w",
+      "score": 96,
+      "start": 1.46,
+      "end": 1.495
+     },
+     {
+      "ipa": "ʌ",
+      "score": 88,
+      "start": 1.495,
+      "end": 1.537
+     },
+     {
+      "ipa": "n",
+      "score": 88,
+      "start": 1.537,
+      "end": 1.569
+     },
+     {
+      "ipa": "d",
+      "score": 88,
+      "start": 1.569,
+      "end": 1.601
+     },
+     {
+      "ipa": "ɚ",
+      "score": 88,
+      "start": 1.601,
+      "end": 1.649
+     },
+     {
+      "ipa": "f",
+      "score": 88,
+      "start": 1.649,
+      "end": 1.705
+     },
+     {
+      "ipa": "ə",
+      "score": 88,
+      "start": 1.705,
+      "end": 1.734
+     },
+     {
+      "ipa": "l",
+      "score": 88,
+      "start": 1.734,
+      "end": 1.78
+     }
+    ]
+   },
+   {
+    "text": "view.",
+    "score": 94,
+    "start": 1.7799999713897705,
+    "end": 2.240000009536743,
+    "phonemes": [
+     {
+      "ipa": "v",
+      "score": 96,
+      "start": 1.78,
+      "end": 1.896
+     },
+     {
+      "ipa": "j",
+      "score": 94,
+      "start": 1.896,
+      "end": 2.002
+     },
+     {
+      "ipa": "u",
+      "score": 94,
+      "start": 2.002,
+      "end": 2.24
+     }
+    ]
+   },
+   {
+    "text": "We",
+    "score": 97,
+    "start": 3.640000104904175,
+    "end": 3.81333335240682,
+    "phonemes": [
+     {
+      "ipa": "w",
+      "score": 98,
+      "start": 3.64,
+      "end": 3.697
+     },
+     {
+      "ipa": "i",
+      "score": 97,
+      "start": 3.697,
+      "end": 3.813
+     }
+    ]
+   },
+   {
+    "text": "were",
+    "score": 83,
+    "start": 3.81333335240682,
+    "end": 4.159999847412109,
+    "phonemes": [
+     {
+      "ipa": "w",
+      "score": 95,
+      "start": 3.813,
+      "end": 3.916
+     },
+     {
+      "ipa": "ɝ",
+      "score": 83,
+      "start": 3.916,
+      "end": 4.16
+     }
+    ]
+   },
+   {
+    "text": "very",
+    "score": 93,
+    "start": 4.159999847412109,
+    "end": 4.900000095367432,
+    "phonemes": [
+     {
+      "ipa": "v",
+      "score": 96,
+      "start": 4.16,
+      "end": 4.299
+     },
+     {
+      "ipa": "ɛ",
+      "score": 93,
+      "start": 4.299,
+      "end": 4.474
+     },
+     {
+      "ipa": "ɹ",
+      "score": 93,
+      "start": 4.474,
+      "end": 4.613
+     },
+     {
+      "ipa": "i",
+      "score": 93,
+      "start": 4.613,
+      "end": 4.9
+     }
+    ]
+   },
+   {
+    "text": "well.",
+    "score": 94,
+    "start": 4.900000095367432,
+    "end": 5.360000133514404,
+    "phonemes": [
+     {
+      "ipa": "w",
+      "score": 96,
+      "start": 4.9,
+      "end": 5.03
+     },
+     {
+      "ipa": "ɛ",
+      "score": 94,
+      "start": 5.03,
+      "end": 5.192
+     },
+     {
+      "ipa": "l",
+      "score": 94,
+      "start": 5.192,
+      "end": 5.36
+     }
+    ]
+   }
+  ],
+  "overall": {
+   "pron": 92,
+   "accuracy": 92,
+   "fluency": 83,
+   "completeness": 100
+  }
+ }
+}
