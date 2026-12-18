@@ -17,6 +17,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # PageProps, RouteContext и т. п. генерирует Next.js — до tsc их нет.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npx eslint src tests
       - run: npm test
