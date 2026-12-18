@@ -49,7 +49,12 @@ export default function ConsentPage() {
         </label>
         <div className="flex items-center gap-3 border-t-2 border-line px-5 py-4 text-[16px] font-bold">
           <Icon name="lock" className="size-6 shrink-0" />
-          Запись и голос удаляются автоматически, максимум через 7 дней
+          <span>
+            Запись и голос удаляются автоматически, максимум через 7 дней.{" "}
+            <Link href="/privacy" className="underline decoration-2 underline-offset-2">
+              Подробнее
+            </Link>
+          </span>
         </div>
       </Card>
 
