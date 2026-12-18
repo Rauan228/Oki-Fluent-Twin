@@ -29,6 +29,7 @@ export function recomputeType() {
     similarity: s.twin.data?.similarity,
     reveal4: sig.reveal4,
     lang: getLang(),
+    voice: Object.values(s.quizVoice),
   });
   const prev = s.speakingType;
   flow.set({ speakingType });
@@ -40,9 +41,9 @@ function patchSignals(p: Partial<TypeSignals>) {
   recomputeType();
 }
 
-export function answerQuiz(axis: TypeAxis, value: number) {
+export function answerQuiz(axis: TypeAxis, value: number, via: "tap" | "voice" = "tap") {
   flow.set((s) => ({ quiz: { ...s.quiz, [axis]: value } }));
-  track("type_quiz_answered", { q: axis, value });
+  track("type_quiz_answered", { q: axis, value, via });
   recomputeType();
 }
 

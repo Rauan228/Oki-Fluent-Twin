@@ -151,7 +151,7 @@ export interface AxisResult {
   value: number;
   strength: TypeStrength;
   /** Вклад источников до смешивания; нет поля — источника не было. */
-  parts: { rec?: number; quiz?: number; behavior?: number };
+  parts: { rec?: number; quiz?: number; behavior?: number; voice?: number };
   /** Улики для «Почему так», уже на языке интерфейса (пересчитываются при смене языка). */
   evidence: string[];
   /** Самоощущение и замер расходятся на ≥ 0.5 — строка «ты думаешь / запись показала». */
@@ -165,7 +165,23 @@ export interface SpeakingType {
   axes: AxisResult[];
   /** Значки (не оси), не больше двух, текст уже готов на языке интерфейса. */
   badges: { id: TypeBadge; text: string }[];
+  /** Сколько записей легло в тип: основная + голосовые ответы опроса. Нет поля — одна. */
+  recordings?: number;
   version: 1;
+}
+
+/** Замеры одного голосового ответа опроса (src/lib/voiceAnswer.ts): время до первого слова, темп, паузы, запинки. */
+export interface VoiceAnswerSignal {
+  /** С от начала записи ответа до первого слова. */
+  onset?: number;
+  /** Слов в минуту; нет — слов слишком мало. */
+  wpm?: number;
+  /** Паузы ≥ 0.35 с между словами. */
+  pauses: number;
+  /** «um», «uh», «er»… */
+  fillers: number;
+  /** Громкость голоса в ответе (RMS звучащих кадров, 0–1). */
+  level?: number;
 }
 
 /** Ответы опроса: 0–1 по оси, нет поля — вопрос пропущен или ещё не задан. */

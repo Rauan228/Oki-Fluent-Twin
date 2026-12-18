@@ -1,16 +1,19 @@
 import { dict, type Dict, type Lang } from "./i18n";
 import { wordPhonemes, TARGET_PHONEMES } from "./phrases";
 import { answerLabel, AXES } from "./speakingTypes";
-import type { Assessment, AxisResult, LipFrame, QuizAnswers, SpeakingType, TypeAxis, TypeLetter, TypeStrength } from "./types";
+import type { Assessment, AxisResult, LipFrame, QuizAnswers, SpeakingType, TypeAxis, TypeLetter, TypeStrength, VoiceAnswerSignal } from "./types";
 import { framesIn, scoreViseme } from "./visemes";
 
 // Расчёт Speaking Type (docs/LEARNING-TYPE.md §4): запись + ответы + поведение → 4 оси. Чистые функции, без сети.
 
 /** Пороги — предположения, калибровать на живых записях, как VISEME_CONFIG. */
 export const TYPE_CONFIG = {
-  tempo: { minRate: 2.0, rateSpan: 2.0, pause: 0.3, maxPauses: 3, w: { tempo: 0.35, smooth: 0.25, balance: 0.4 }, mix: { rec: 0.6, quiz: 0.4 } },
+  // Голосовые ответы опроса добавляют вес voice; без них веса нормируются и дают прежние 0.6 / 0.4 и 0.5 / 0.5.
+  tempo: { minRate: 2.0, rateSpan: 2.0, pause: 0.3, maxPauses: 3, w: { tempo: 0.35, smooth: 0.25, balance: 0.4 }, mix: { rec: 0.45, voice: 0.25, quiz: 0.3 } },
   mouth: { jaw: [0.08, 0.25], round: [0.15, 0.45], minFrames: 30, maxUnknown: 0.6, w: { jaw: 0.3, round: 0.4, ok: 0.3 }, mix: { rec: 0.75, quiz: 0.25 } },
-  start: { latency: [0.4, 1.6], loud: [0.01, 0.06], w: { lat: 0.35, loud: 0.25, fresh: 0.25, full: 0.15 }, mix: { rec: 0.5, quiz: 0.5 } },
+  start: { latency: [0.4, 1.6], loud: [0.01, 0.06], w: { lat: 0.35, loud: 0.25, fresh: 0.25, full: 0.15 }, mix: { rec: 0.35, voice: 0.3, quiz: 0.35 } },
+  /** Голосовые ответы: время до первого слова, слова в минуту, паузы, запинки, громкость. */
+  voice: { onset: [0.6, 1.8], wpm: [90, 90], maxPauses: 2, maxHes: 3, loud: [0.02, 0.08], tempo: { wpm: 0.6, smooth: 0.4 }, start: { onset: 0.5, hes: 0.3, loud: 0.2 } },
   tone: { fail: 60, mix: { quiz: 0.6, behavior: 0.4 }, override: 0.9 },
   /** Ответ и замер расходятся — показываем строку «ты думаешь / запись показала». */
   gap: 0.5,
@@ -35,6 +38,8 @@ export interface TypeInput {
   reveal4: boolean;
   /** Язык строк «Почему так» и значков. Нет — русский. */
   lang?: Lang;
+  /** Замеры голосовых ответов опроса; нет — тип как раньше, по одной записи. */
+  voice?: VoiceAnswerSignal[];
 }
 
 type Ev = Dict["type"]["ev"];
@@ -97,6 +102,38 @@ function quizEvidence(axis: TypeAxis, i: TypeInput): string[] {
   return label ? [evOf(i).answer(label)] : [];
 }
 
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/** Темп по голосовым ответам: слова в минуту и ровность (без пауз). undefined — замеров нет. */
+function voiceTempo(i: TypeInput): { value: number; wpm: number; pauses: number; n: number } | undefined {
+  const c = TYPE_CONFIG.voice;
+  const vs = (i.voice ?? []).filter((v) => v.wpm !== undefined);
+  if (!vs.length) return undefined;
+  const value = mean(vs.map((v) => c.tempo.wpm * lin(v.wpm!, c.wpm) + c.tempo.smooth * (1 - Math.min(1, v.pauses / c.maxPauses))));
+  return { value, wpm: Math.round(mean(vs.map((v) => v.wpm!))), pauses: vs.reduce((a, v) => a + v.pauses, 0), n: vs.length };
+}
+
+/** Старт по голосовым ответам: как быстро заговорил, запинки и паузы, громкость. */
+function voiceStart(i: TypeInput): { value: number; onset: number; hes: number; n: number } | undefined {
+  const c = TYPE_CONFIG.voice;
+  const vs = (i.voice ?? []).filter((v) => v.onset !== undefined);
+  if (!vs.length) return undefined;
+  const value = mean(
+    vs.map((v) => {
+      const sub = { onset: 1 - lin(v.onset!, c.onset), hes: 1 - Math.min(1, (v.fillers + v.pauses) / c.maxHes), loud: v.level !== undefined ? lin(v.level, c.loud) : undefined };
+      let s = 0;
+      let sw = 0;
+      for (const k of ["onset", "hes", "loud"] as const) {
+        if (sub[k] === undefined) continue;
+        s += c.start[k] * sub[k]!;
+        sw += c.start[k];
+      }
+      return s / sw;
+    }),
+  );
+  return { value, onset: mean(vs.map((v) => v.onset!)), hes: vs.reduce((a, v) => a + v.fillers + v.pauses, 0), n: vs.length };
+}
+
 function tempoAxis(i: TypeInput): AxisResult {
   const c = TYPE_CONFIG.tempo;
   const words = i.assessment?.words ?? [];
@@ -119,7 +156,9 @@ function tempoAxis(i: TypeInput): AxisResult {
     rec = c.w.tempo * tempo + c.w.smooth * smooth + c.w.balance * balance;
     ev.push(t.tempo(fmt(rate, langOf(i)), hes));
   } else if (i.assessment?.mock) ev.push(t.tempoMock);
-  const parts = { rec, quiz: i.quiz.tempo };
+  const vt = voiceTempo(i);
+  if (vt) ev.push(t.voiceTempo(vt.wpm, vt.pauses, vt.n));
+  const parts = { rec, voice: vt?.value, quiz: i.quiz.tempo };
   let gap: string | undefined;
   if (isGap(rec, parts.quiz))
     gap = parts.quiz! > rec! ? t.tempoGapFast : t.tempoGapSlow;
@@ -203,7 +242,9 @@ function startAxis(i: TypeInput): AxisResult {
     rec = s / sw;
     ev.push(evOf(i).start(fmt(words[0].start, langOf(i)), i.retakes));
   }
-  const parts = { rec, quiz: i.quiz.start };
+  const vs = voiceStart(i);
+  if (vs) ev.push(evOf(i).voiceStart(fmt(vs.onset, langOf(i)), vs.hes, vs.n));
+  const parts = { rec, voice: vs?.value, quiz: i.quiz.start };
   return decide("start", parts, mix(parts, c.mix), "B", [...ev, ...quizEvidence("start", i)]);
 }
 
@@ -248,5 +289,6 @@ function badges(i: TypeInput): SpeakingType["badges"] {
 export function computeSpeakingType(i: TypeInput): SpeakingType {
   const axes = [tempoAxis(i), mouthAxis(i), startAxis(i), toneAxis(i)];
   const letters = axes.map((a) => a.letter).join("");
-  return { code: i.reveal4 ? letters : letters.slice(0, 3), partial: !i.reveal4, axes, badges: badges(i), version: 1 };
+  const recordings = (i.assessment && !i.assessment.mock ? 1 : 0) + (i.voice?.length ?? 0);
+  return { code: i.reveal4 ? letters : letters.slice(0, 3), partial: !i.reveal4, axes, badges: badges(i), recordings: Math.max(1, recordings), version: 1 };
 }

@@ -118,7 +118,7 @@ export function TypeCard({ type, dna }: { type: SpeakingType; dna?: AccentDna })
           <Icon name="lock" className="size-5" /> {t.type.card.locked}
         </p>
       )}
-      <p className="mt-1 text-[13px] font-semibold text-ink-soft">{t.type.disclaimer}</p>
+      <p className="mt-1 text-[13px] font-semibold text-ink-soft">{t.type.disclaimer(type.recordings ?? 1)}</p>
     </div>
   );
 }
