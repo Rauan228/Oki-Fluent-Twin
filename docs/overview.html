@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oki Fluent Twin — экскурс</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+  :root {
+    --sky: #8fd3ff; --sky-deep: #4fb3f6; --cream: #fff8ec; --card: #fffdf8;
+    --ink: #2b2118; --ink-soft: #7a6a5a; --orange: #ff7a1a; --orange-dark: #d85f05;
+    --line: #eadcc8; --good: #2f9e44; --good-bg: #e3f6e7; --mid: #b7791f; --mid-bg: #fff1cc;
+    --bad: #d9480f; --bad-bg: #ffe3d6; --lilac: #e9defe;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: Nunito, system-ui, sans-serif; color: var(--ink); line-height: 1.5;
+    background: linear-gradient(180deg, var(--sky-deep) 0, var(--sky) 520px, #dff2ff 1400px, #f3faff 100%);
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 64px; }
+  header { padding: 48px 0 28px; color: #fff; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
+  header .kicker { font-weight: 800; opacity: .9; letter-spacing: .02em; }
+  header h1 { margin: 4px 0 6px; font-size: clamp(34px, 6vw, 56px); line-height: 1.05; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.12); }
+  header h1 em { font-style: italic; }
+  header p { margin: 0; font-size: 19px; font-weight: 700; max-width: 640px; }
+  header img { width: 220px; border-radius: 28px; box-shadow: 0 8px 0 rgba(0,0,0,.08); }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; }
+  nav a { background: var(--cream); color: var(--ink); text-decoration: none; font-weight: 800; padding: 8px 14px; border-radius: 999px; box-shadow: 0 3px 0 #dccbb5; font-size: 15px; }
+  section { margin-top: 36px; }
+  h2 { font-size: 28px; font-weight: 900; margin: 0 0 14px; }
+  h3 { margin: 0 0 6px; font-size: 20px; font-weight: 900; }
+  .card { background: var(--card); border-radius: 24px; padding: 20px 22px; box-shadow: 0 5px 0 #e2d3bd; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--ink-soft); }
+  .small { font-size: 14px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 800; font-size: 13px; white-space: nowrap; }
+  .p-ok { background: var(--good-bg); color: var(--good); }
+  .p-mock { background: var(--mid-bg); color: var(--mid); }
+  .p-no { background: var(--bad-bg); color: var(--bad); }
+  .p-lilac { background: var(--lilac); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; background: #f3e9da; padding: 1px 6px; border-radius: 6px; }
+  .big { font-size: 22px; font-weight: 900; }
+  .steps { counter-reset: s; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .steps .card { position: relative; padding-top: 44px; }
+  .steps .card::before { counter-increment: s; content: counter(s); position: absolute; top: 14px; left: 20px; width: 26px; height: 26px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 900; display: grid; place-items: center; font-size: 15px; }
+  .loop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 800; }
+  .loop span.n { background: var(--cream); border: 2px solid var(--line); border-radius: 14px; padding: 6px 12px; }
+  .loop span.a { color: var(--orange); font-weight: 900; }
+
+  /* Экраны */
+  .screens { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .screen { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: start; }
+  .shot { width: 132px; height: 230px; border-radius: 16px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.12); background: var(--sky); }
+  .shot img { width: 100%; display: block; }
+  .shot.none { display: grid; place-items: center; text-align: center; font-size: 13px; font-weight: 800; color: var(--ink-soft); background: var(--cream); padding: 8px; }
+  .route { font-family: ui-monospace, monospace; font-weight: 700; font-size: 13px; color: var(--orange-dark); }
+  .screen ul { margin: 6px 0 0; padding-left: 18px; font-size: 14.5px; }
+  .screen li { margin-bottom: 3px; }
+
+  /* Архитектура */
+  .arch { display: grid; gap: 14px; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; }
+  .arch .arrow { align-self: center; font-size: 28px; font-weight: 900; color: var(--orange); }
+  .arch ul { margin: 6px 0 0; padding-left: 18px; font-size: 14.5px; }
+
+  /* Таблица ключей */
+  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+  .tbl th { text-align: left; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); padding: 0 12px 8px; }
+  .tbl td { padding: 12px; border-top: 1px solid var(--line); vertical-align: top; }
+  .tbl td:first-child { font-weight: 900; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .prio { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-weight: 900; background: var(--orange); }
+  .prio.p2 { background: #ffa25c; } .prio.p3 { background: #c9b8a3; }
+  .warn { background: var(--mid-bg); border-radius: 18px; padding: 14px 18px; font-weight: 700; }
+  footer { margin-top: 40px; font-size: 14px; color: var(--ink-soft); }
+
+  @media (max-width: 760px) {
+    header { grid-template-columns: 1fr; }
+    header img { width: 160px; }
+    .arch { grid-template-columns: 1fr; }
+    .arch .arrow { transform: rotate(90deg); justify-self: center; }
+    .screen { grid-template-columns: 104px 1fr; }
+    .shot { width: 104px; height: 190px; }
+    .tbl thead { display: none; }
+    .tbl tr { display: block; border-top: 1px solid var(--line); padding: 12px 0; }
+    .tbl tr:first-child { border-top: 0; }
+    .tbl td { display: block; border: 0; padding: 3px 0; }
+    .tbl td:first-child { font-size: 18px; }
+    .tbl td:nth-child(3)::before { content: "Без ключа: "; font-weight: 800; }
+    .tbl td:nth-child(4)::before { content: "Цена: "; font-weight: 800; }
+    .tbl td:nth-child(5)::before { content: "Статус: "; font-weight: 800; }
+    .tbl td[colspan]::before { content: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <div class="kicker">Тестовое задание для Oki · 18.12.2026</div>
+    <h1>Oki Fluent Twin<br><em>Hear yourself fluent.</em></h1>
+    <p>Запиши 15 секунд на английском — и услышь себя же, но уже без акцента. Плюс разбор звуков и губ, тренировка и ролик «до → после» для друзей.</p>
+  </div>
+  <img src="../public/img/tile-twin.webp" alt="Кот Oki — двойник">
+</header>
+
+<nav>
+  <a href="#project">Что за проект</a>
+  <a href="#idea">Идея</a>
+  <a href="#screens">Экраны</a>
+  <a href="#arch">Как устроено</a>
+  <a href="#keys">Ключи и ИИ</a>
+  <a href="#status">Статус</a>
+</nav>
+
+<section id="project">
+  <h2>Что за проект</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Задание</h3>
+      <p>Oki — приложение для изучения языков с котом-маскотом. На собеседовании дали тестовое: придумать <b>growth-фичу</b> (которая приводит новых пользователей), собрать рабочее демо и снять launch-видео в стиле запусков Higgsfield и X.</p>
+      <p class="muted small">Достаточно одного сценария, который проходится целиком, остальное можно замокать.</p>
+    </div>
+    <div class="card">
+      <h3>Что сдаём</h3>
+      <p>① ссылка на рабочее демо · ② репозиторий · ③ launch-видео · ④ пара предложений: идея, почему приведёт пользователей, что работает, а что мок.</p>
+      <h3 style="margin-top:12px">По чему оценивают</h3>
+      <p><span class="pill p-lilac">креатив и хук в первые секунды</span> <span class="pill p-lilac">рост и польза продукта</span> <span class="pill p-lilac">скорость</span></p>
+    </div>
+  </div>
+</section>
+
+<section id="idea">
+  <h2>Идея: твой голос, но без акцента</h2>
+  <div class="steps">
+    <div class="card"><h3>Запиши</h3><p>Читаешь фразу-ловушку на камеру: <i lang="en">«Wow, what a wonderful view…»</i> (звуки W/V) или <i lang="en">«I think this Thursday…»</i> (TH).</p></div>
+    <div class="card"><h3>Увидь ошибку</h3><p>ИИ разбирает каждый звук и следит за губами: «губа коснулась зубов — вышло /v/ вместо /w/».</p></div>
+    <div class="card"><h3>Услышь двойника</h3><p>Твой же голос, но с эталонным произношением. Это и есть вау-момент — люди так себя ещё не слышали.</p></div>
+    <div class="card"><h3>Догони и поделись</h3><p>Тренируешь слово до «близости к двойнику», получаешь ролик 9:16 и ссылку-вызов другу.</p></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Почему это растит Oki</h3>
+    <div class="loop">
+      <span class="n">Ролик «до → после»</span><span class="a">→</span>
+      <span class="n">друг видит в соцсетях</span><span class="a">→</span>
+      <span class="n">ссылка-вызов /c/…</span><span class="a">→</span>
+      <span class="n">друг записывает себя</span><span class="a">→</span>
+      <span class="n">свой ролик и вызов</span><span class="a">↺</span>
+    </div>
+    <p class="muted small" style="margin-top:10px">Ролик сам себя объясняет за 3 секунды, а челлендж с баллами даёт причину ответить. Подробнее — <code>docs/CONCEPT.md</code>.</p>
+  </div>
+</section>
+
+<section id="screens">
+  <h2>Экраны платформы</h2>
+  <p class="muted">Скриншоты сняты автотестом с реального приложения (телефон 390×844, фейковая камера — поэтому зелёный фон вместо лица).</p>
+  <div class="screens">
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/01-landing.webp" alt=""></div>
+      <div><div class="route">/</div><h3>Лендинг</h3>
+        <p class="small">Хук «Hear yourself fluent.» и сравнение «Ты / Твой двойник».</p>
+        <ul><li>«Услышать себя fluent» — живой путь</li><li>«Посмотреть на примере» — без камеры</li></ul></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/02-consent.webp" alt=""></div>
+      <div><div class="route">/start</div><h3>Согласие</h3>
+        <p class="small">Чекбокс согласия на голос и видео (изначально пустой). Только после него браузер спрашивает камеру и микрофон.</p>
+        <ul><li>«Запись удалится через 24 часа»</li></ul></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/03a-countdown.webp" alt=""></div>
+      <div><div class="route">/record</div><h3>Отсчёт и запись</h3>
+        <p class="small">3-2-1, затем до 15 секунд записи. На лице в реальном времени рисуется сетка губ (MediaPipe).</p>
+        <ul><li>индикатор громкости и таймер</li><li>подсказки «нет лица», «слишком тихо»</li></ul></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/03b-review.webp" alt=""></div>
+      <div><div class="route">/record</div><h3>Предпросмотр</h3>
+        <p class="small">Пересмотреть запись и решить: «К разбору» или «Перезаписать» (снова отсчёт).</p></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="design/04-processing.png" alt=""></div>
+      <div><div class="route">/processing</div><h3>Обработка</h3>
+        <p class="small">Параллельно: оценка звуков (Azure) → карточка Accent DNA (Claude), и клон голоса → двойник (ElevenLabs) → видео (fal).</p>
+        <p class="muted small">Скрин — макет: без ключей экран пролетает мгновенно.</p></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/05-analysis.webp" alt=""></div>
+      <div><div class="route">/analysis</div><h3>Разбор</h3>
+        <p class="small">Цветные субтитры по словам, видео замедляется на ошибках, губы подсвечиваются красным.</p>
+        <ul><li>1–3 главные ошибки с подсказкой</li><li>Accent DNA — шуточная «карта акцента»</li></ul></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/06-twin.webp" alt=""></div>
+      <div><div class="route">/twin</div><h3>Fluent Twin</h3>
+        <p class="small">Главный экран: «Оригинал» ↔ «Двойник». Сначала готово аудио, видео с липсинком догружается.</p>
+        <ul><li>двойник на EN / ES / TR / RU</li><li>если видео не вышло — аудиоверсия</li></ul></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/07-coach.webp" alt=""></div>
+      <div><div class="route">/coach</div><h3>Тренировка</h3>
+        <p class="small">Проблемное слово: пример двойника, «призрак» правильной формы губ поверх лица, попытки.</p>
+        <ul><li>«Близость к двойнику» = 70% звук + 30% губы</li></ul></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/08-share.webp" alt=""></div>
+      <div><div class="route">/share</div><h3>Ролик и вызов</h3>
+        <p class="small">Ролик 9:16 собирается прямо в браузере: «До» → «После» (с меткой AI-generated) → финальный кадр.</p>
+        <ul><li>поделиться или скачать</li><li>«Бросить вызов другу» → ссылка</li></ul></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot"><img src="overview/09-challenge.webp" alt=""></div>
+      <div><div class="route">/c/[id]</div><h3>Приглашение</h3>
+        <p class="small">Друг видит имя, балл и Accent DNA вызвавшего. «Принять вызов» → та же фраза → тот же путь.</p></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot none">без скрина</div>
+      <div><div class="route">/c/[id]/result</div><h3>Сравнение</h3>
+        <p class="small">После разбора друг видит «Победа!» или «почти», оба балла и кнопку «Попробуй тоже» — петля замыкается.</p></div>
+    </div>
+
+    <div class="card screen">
+      <div class="shot none">те же экраны с плашкой «Демо без камеры»</div>
+      <div><div class="route">/demo</div><h3>Посмотреть на примере</h3>
+        <p class="small">Те же экраны на сохранённой записи из <code>public/demo/</code>, без камеры и микрофона.</p>
+        <p class="muted small">Сейчас пример синтетический (кот + синтезатор Piper), помечено на экранах.</p></div>
+    </div>
+
+  </div>
+</section>
+
+<section id="arch">
+  <h2>Как устроено</h2>
+  <div class="arch">
+    <div class="card"><h3>Браузер</h3>
+      <ul><li>камера и микрофон, запись видео</li><li>MediaPipe — трекинг губ, локально, без ключа</li><li>сборка ролика 9:16 (Canvas)</li></ul></div>
+    <div class="arrow">→</div>
+    <div class="card"><h3>Сервер Next.js</h3>
+      <ul><li>маршруты <code>/api/*</code></li><li>все ключи только здесь</li><li>нет ключа → помеченная заглушка «мок»</li><li>клон удаляется через час, медиа — через сутки</li></ul></div>
+    <div class="arrow">→</div>
+    <div class="card"><h3>Внешние ИИ</h3>
+      <ul><li>Azure — оценка звуков</li><li>ElevenLabs — голос двойника</li><li>fal.ai — видео с липсинком</li><li>Claude — Accent DNA</li></ul></div>
+  </div>
+  <p class="muted small" style="margin-top:10px">Стек: Next.js 16 (App Router), TypeScript, Tailwind 4. Хостинг — Vercel, хранение — Vercel Blob (медиа) и Upstash Redis (сессии, челленджи).</p>
+</section>
+
+<section id="keys">
+  <h2>Ключи и ИИ</h2>
+  <div class="card scroll">
+    <table class="tbl">
+      <thead><tr><th>Сервис</th><th>Что делает</th><th>Без ключа</th><th>Цена*</th><th>Статус</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>OpenAI</td>
+          <td><b>gpt-6.3-astra</b> слушает запись и оценивает каждое слово и звук (/w/→/v/), сравнивает варианты двойника с оригиналом. <b>whisper-1</b> — тайминги слов. <b>gpt-5.4-mini</b> — Accent DNA.<br><code>OPENAI_API_KEY</code></td>
+          <td><span class="pill p-mock">мок</span> типовые ошибки, шаблонная карточка</td>
+          <td>≈ 1,5 ¢ разбор, 2–3 ¢ выбор двойника</td>
+          <td><span class="pill p-ok">подключён</span></td>
+        </tr>
+        <tr>
+          <td>WaveSpeed</td>
+          <td><b>Qwen3 TTS voice clone</b> — твой голос по записи, EN/ES/RU и слово для тренировки. <b>OmniVoice</b> — турецкий. <b>LatentSync</b> — видео с губами (выключено).<br><code>WAVESPEED_API_KEY</code> <code>LIPSYNC</code></td>
+          <td><span class="pill p-mock">мок</span> двойник = твоя запись</td>
+          <td>0,5 ¢ за фразу; видео ~1 ¢/с</td>
+          <td><span class="pill p-ok">подключён</span></td>
+        </tr>
+        <tr>
+          <td>Свои секреты</td>
+          <td>Подпись токенов голоса и ссылок-вызовов, защита очистки.<br><code>SESSION_SECRET</code> <code>CRON_SECRET</code></td>
+          <td>секрет выводится из ключа</td>
+          <td>—</td>
+          <td><span class="pill p-ok">задан</span></td>
+        </tr>
+        <tr>
+          <td>Upstash Redis</td>
+          <td>Короткие ссылки-вызовы и общие лимиты.<br><code>KV_REST_API_URL</code> <code>KV_REST_API_TOKEN</code></td>
+          <td>вызов живёт в подписанной ссылке — работает и так</td>
+          <td>Бесплатный</td>
+          <td><span class="prio p3">?</span></td>
+        </tr>
+        <tr>
+          <td>MediaPipe</td>
+          <td>Трекинг губ в браузере. Модель лежит в проекте.</td>
+          <td colspan="3"><span class="pill p-ok">ключ не нужен</span></td>
+        </tr>
+        <tr>
+          <td>Azure, Claude, ElevenLabs</td>
+          <td>Больше не нужны. Azure и Claude остались как необязательная замена.</td>
+          <td colspan="3"><span class="pill p-no">не используются</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted small" style="margin:12px 0 0">* Цены по страницам провайдеров на 18.12.2026. Полный проход ≈ 5–6 ¢; дневные потолки страхуют бюджет.</p>
+  </div>
+  <div class="warn" style="margin-top:14px">
+    Ключи вставляешь сам в файл <code>.env.local</code> в корне проекта (шаблон — <code>.env.example</code>). В чат их не присылай: мне достаточно, что они там лежат. Проверить, что подхватилось, — <code>http://localhost:3123/api/status</code>.
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Ещё нужны не ключи</h3>
+    <p><b>3–4 записи голоса</b> для этапа 0 — разные люди читают <i lang="en">«Wow, what a wonderful view. We were very well.»</i>, кладём в <code>spike/samples/</code>. Скрипт <code>npm run spike:twin</code> сравнит два способа сделать двойника и выберет, где акцент реально пропадает, а голос остаётся узнаваемым.</p>
+    <p class="mb-0"><b>Аккаунты GitHub и Vercel</b> — для публичной ссылки на демо (камера работает только по HTTPS).</p>
+  </div>
+</section>
+
+<section id="status">
+  <h2>Где мы сейчас</h2>
+  <div class="grid g3">
+    <div class="card"><h3><span class="pill p-ok">готово</span></h3>
+      <ul class="small" style="padding-left:18px;margin:6px 0 0">
+        <li>все экраны по макетам</li><li>оба входа проходят целиком</li><li>запись, трекинг губ, ролик 9:16, челлендж</li><li>код всех интеграций</li><li>сборка, типы, линтер без ошибок</li></ul></div>
+    <div class="card"><h3><span class="pill p-mock">на заглушках</span></h3>
+      <ul class="small" style="padding-left:18px;margin:6px 0 0">
+        <li>Azure, ElevenLabs, fal, Claude — до появления ключей</li><li>синтетический пример в «Посмотреть на примере»</li><li>аккаунты и переход в приложение Oki</li></ul></div>
+    <div class="card"><h3><span class="pill p-no">дальше</span></h3>
+      <ol class="small" style="padding-left:18px;margin:6px 0 0">
+        <li>ключи + записи → этап 0</li><li>прогон на живом лице, калибровка губ</li><li>деплой на Vercel, проверка на iPhone</li><li>живой пример вместо синтетики</li><li>launch-видео</li></ol></div>
+  </div>
+</section>
+
+<footer>
+  Подробности: <code>README.md</code> (запуск, таблица «работает / мок»), <code>docs/TZ.md</code> (ТЗ), <code>docs/CONCEPT.md</code> (идея и сценарий видео), <code>docs/design/</code> (макеты).
+</footer>
+
+</div>
+</body>
+</html>

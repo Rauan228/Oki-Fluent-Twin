@@ -1,36 +1,110 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Oki Fluent Twin — «Hear yourself fluent.»
 
-## Getting Started
+Веб-демо growth-фичи для Oki. Человек записывает ~15 секунд на английском. Приложение показывает, какие звуки не получились, по голосу (пофонемно) и по губам (камера). Потом даёт услышать двойника: тот же голос, но с эталонным произношением. Дальше можно потренироваться, догоняя двойника, и поделиться роликом «до → после» или бросить вызов другу.
 
-First, run the development server:
+- Идея и механика роста: [docs/CONCEPT.md](docs/CONCEPT.md)
+- ТЗ: [docs/TZ.md](docs/TZ.md)
+- Макеты и состояния экранов: [docs/design/README.md](docs/design/README.md)
+
+## Маршрут
+
+`/` лендинг → `/start` согласие и доступы → `/record` отсчёт, запись, превью → `/processing` → `/analysis` разбор и Accent DNA → `/twin` двойник (EN/ES/TR/RU) → `/coach` тренировка → `/share` ролик 9:16 и вызов → `/c/[id]` приглашение → `/c/[id]/result` сравнение.
+
+`/demo` («Посмотреть на примере») проходит те же экраны без камеры на сохранённом наборе из `public/demo/`.
+
+## Запуск
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # ключи — по желанию, см. ниже
+npm run dev                   # камера работает только на localhost или по HTTPS
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Без ключей приложение работает целиком: каждая неподключённая интеграция отвечает заглушкой, и интерфейс показывает жёлтую метку «мок · …». Какие интеграции подключены, видно в `GET /api/status`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Рабочая конфигурация — два ключа: OpenAI и WaveSpeed.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Переменная | Что включает | Без неё |
+|---|---|---|
+| `OPENAI_API_KEY` | Разбор произношения: `gpt-6.3-astra` слушает запись и оценивает каждое слово и целевые звуки (/w/, /v/, /θ/, /ð/); тайминги слов — `whisper-1`; Accent DNA — `gpt-5.4-mini`; выбор лучшего варианта двойника | Детерминированная заглушка с типичными ошибками w→v, θ→s; шаблонная Accent DNA |
+| `WAVESPEED_API_KEY` | Двойник: клон голоса по записи (Qwen3 TTS voice clone; турецкий — OmniVoice), языки, слово для тренировки | «Двойник» = исходная запись, языки — системный синтез речи |
+| `LIPSYNC=on` (+ WaveSpeed) | Видео-двойник: LatentSync, ~0,01 $ за секунду аудио | Аудиоверсия поверх исходного видео |
+| `SESSION_SECRET` | Подпись токена образца голоса и ссылок-вызовов | Секрет выводится из ключа WaveSpeed |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Короткие ссылки-вызовы и общие лимиты в Upstash Redis | Вызов целиком лежит в подписанной ссылке, лимиты — в памяти инстанса |
+| `AZURE_SPEECH_*`, `ANTHROPIC_API_KEY`, `BLOB_READ_WRITE_TOKEN` | Необязательные замены: Azure для оценки, Claude для Accent DNA, Blob для аудио | — |
+| `DAILY_*_LIMIT`, `RATE_LIMIT_TWIN_PER_HOUR` | Потолки трат: двойников в день, оценок в день, видео в день, запусков на IP в час | Значения по умолчанию из `.env.example` |
 
-## Learn More
+Стоимость одного полного прохода: оценка ≈ 1,5 ¢ (OpenAI), двойник из двух вариантов ≈ 1 ¢ (WaveSpeed) + 2–3 ¢ (выбор лучшего, OpenAI), язык или слово ≈ 0,5 ¢ каждый. Видео-двойник ≈ 5–15 ¢ — поэтому выключен по умолчанию.
 
-To learn more about Next.js, take a look at the following resources:
+## Этап 0: проверка голоса двойника
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Главный риск — клон сохраняет акцент. Проверено 18.12.2026 на синтетической записи с сильным русским акцентом (`public/demo/original.mp4`); каждый вариант слушал `gpt-6.3-astra` рядом с оригиналом.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Вариант | Произношение | Правильных /w/ из 7 | Сходство голоса | Время |
+|---|---|---|---|---|
+| Qwen3 voice clone с расшифровкой образца | 52 | 2 | 88 | 45 с |
+| OmniVoice voice clone | 24–38 | 1 | 92–93 | 4 с |
+| OpenAI TTS носителя → Chatterbox Speech-to-Speech | 98 | 7 | 25 | 20 с |
+| **Qwen3 voice clone без расшифровки** | 79–94 | 7 | 25–73 | 6–45 с |
+| Qwen3 без расшифровки → Chatterbox | 83 | 7 | 78 | 76 с |
 
-## Deploy on Vercel
+Вывод: с расшифровкой образца клон копирует акцент; без неё берёт в основном тембр, но результат плавает от запуска к запуску. Поэтому приложение генерирует 2 варианта Qwen3 без расшифровки параллельно, а модель OpenAI выбирает лучший по произношению и сходству голоса и показывает обе оценки на экране двойника. Цепочка с Chatterbox даёт почти то же, но втрое дольше.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Повторить на живых записях: положи 3–4 записи в `spike/samples/` и запусти `npm run spike:twin -- spike/samples/*` (фраза TH: `-- --phrase th spike/samples/*`). В `spike/out/<время>/` появятся `report.md` и `blind-test.html` для слепого прослушивания. Критерий ТЗ §13 п.3: «звучит как носитель» хотя бы у 2 из 3 слушателей, и голос узнаётся. **На живых голосах ещё не проверено.**
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Демо-набор
+
+Сейчас в `public/demo/` лежит **синтетический** пример. Его создаёт `scripts/make-synthetic-demo.py`: кот из макетов, озвучка открытым синтезатором Piper. «До» и «после» звучат разными голосами, интерфейс помечает это. Как заменить на живой пример после подключения ключей:
+
+1. Пройти живой маршрут в `npm run dev`.
+2. На экране шеринга нажать «DEV: сохранить этот прогон как демо-набор» (кнопка есть только в dev).
+3. Положить скачанные файлы в `public/demo/`.
+
+## Деплой (Vercel)
+
+1. `npx vercel login`, затем `npx vercel --prod` из корня проекта.
+2. Переменные: `OPENAI_API_KEY`, `WAVESPEED_API_KEY`, `SESSION_SECRET`, `CRON_SECRET` (`npx vercel env add <ИМЯ> production`).
+3. Необязательно: подключить Upstash Redis в Storage — тогда ссылки-вызовы станут короткими, а лимиты общими.
+4. Cron `/api/cleanup` описан в `vercel.json`.
+
+Приватность (ТЗ §7): задачи WaveSpeed (сгенерированный голос) удаляются у провайдера сразу после скачивания. Загруженный образец голоса API удалить не позволяет — WaveSpeed стирает загрузки сам через 7 дней, поэтому экран согласия обещает «максимум через 7 дней», а не 24 часа, как в ТЗ.
+
+## Что работает и что замокано
+
+| Часть | Статус |
+|---|---|
+| Запись видео и аудио, отсчёт, таймер, индикатор звука, перезапись, проверка «слишком тихо» и «нет лица» | ✅ реально (браузер) |
+| Трекинг губ MediaPipe в реальном времени, сетка губ, таймлайн blendshapes, призрак правильной формы губ в тренировке | ✅ реально; пороги визем стартовые, не откалиброваны (ТЗ §9.2) |
+| Оценка звуков, подсказки «губа коснулась зубов → вышло /v/», цветные субтитры, замедление на ошибках | ✅ реально (OpenAI); проверено на записи с акцентом и на записи носителя |
+| Голос двойника (2 варианта + выбор лучшего), языки ES/TR/RU, слово для тренировки | ✅ реально (WaveSpeed + OpenAI) |
+| Видео-двойник (липсинк), таймаут 120 с → аудиоверсия | 🟡 код готов, выключен для экономии (`LIPSYNC=on`), на живом лице не проверен |
+| Accent DNA | ✅ реально (OpenAI) |
+| Ролик 9:16 (Canvas + MediaRecorder): «До», «После» с меткой AI-generated, финальный кадр со ссылкой; Web Share или скачивание | ✅ реально |
+| Челлендж: ссылка `/c/<id>`, приглашение, сравнение | ✅ реально (KV или память) |
+| Аккаунты, история, ежедневные тренировки, переход в приложение Oki | 🟡 заглушка (кнопка ведёт на okilang.app) |
+| Языковые пары, кроме RU/KK → EN | 🟡 нет |
+
+Отступления от ТЗ:
+- Переводы для мультиязычного двойника готовые: фразы фиксированы, LLM для перевода не нужен.
+- Accent DNA вынесена в отдельный `POST /api/accent-dna`, чтобы разбор открывался, не дожидаясь LLM.
+- Вместо Azure и ElevenLabs — OpenAI и WaveSpeed (бюджет). Оценка звуков — суждение модели, которая слышит аудио, а не акустическая модель Azure: тайминги звуков внутри слова приблизительные (слово делится поровну).
+- Медиа у провайдера голоса живут до 7 дней, а не 24 часа (см. «Деплой»).
+- Фраза-ловушка читается за ~5 с, а не за 15. Хватит ли такого образца для клона — проверяет этап 0.
+
+## Что проверено (18.12.2026)
+
+- `npm run build`, `tsc`, `eslint` — без ошибок.
+- С настоящими ключами (OpenAI, WaveSpeed), headless Chromium 390×844, фейковая камера, на микрофон подана запись с акцентом: согласие → запись → разбор (все /w/→/v/ найдены) → двойник (произношение 74/100, сходство 62 %) → испанский → тренировка. Запись без речи → «Не расслышали речь».
+- `curl`: оценка, двойник, язык, слово, Accent DNA, вызов без KV, подделанный токен голоса и подделанная ссылка-вызов отклоняются.
+- «Посмотреть на примере» — без ключей и с ключами (пример не тратит деньги).
+- **Не проверено:** живое лицо и живой голос (фейковая камера лица не содержит), iPhone/Safari, видео-двойник, деплой на Vercel по HTTPS.
+
+## Структура
+
+- `src/app/*` — экраны.
+- `src/app/api/*` — маршруты (ТЗ §8.3).
+- `src/lib/server/*` — интеграции: OpenAI, WaveSpeed (+ необязательные Azure, Claude, Blob, KV), подписанные токены, лимиты.
+- `src/lib/client/*` — состояние сессии, камера и MediaPipe, конвейер обработки, сборка ролика, демо.
+- `src/lib/analysis.ts`, `src/lib/visemes.ts` — главные ошибки, оценка губ, «Близость к двойнику» (ТЗ §9).
+- `scripts/spike-twin.mjs` — этап 0 на живых записях.
+- `scripts/make-synthetic-demo.py` — синтетический демо-набор.
