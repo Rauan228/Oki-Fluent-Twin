@@ -19,6 +19,8 @@ export interface ClipInput {
   subtitle: string;
   mirror: boolean;
   siteUrl: string;
+  /** Speaking Type для финального кадра: «Я — Рэпер · FMBH. А ты кто?». */
+  typeTag?: { code: string; name: string };
   onProgress?: (p: number) => void;
 }
 
@@ -132,7 +134,15 @@ function drawPanel(g: CanvasRenderingContext2D, v: HTMLVideoElement, label: stri
   if (ai) pill(g, "AI-generated", W / 2, H - 120, 30, CREAM, INK, "center");
 }
 
-function drawEnd(g: CanvasRenderingContext2D, art: HTMLImageElement | null, site: string) {
+function fitFont(g: CanvasRenderingContext2D, text: string, weight: number, size: number, maxW: number) {
+  let s = size;
+  do {
+    g.font = `${weight} ${s}px Nunito, ui-rounded, sans-serif`;
+    s -= 2;
+  } while (g.measureText(text).width > maxW && s > 24);
+}
+
+function drawEnd(g: CanvasRenderingContext2D, art: HTMLImageElement | null, site: string, typeTag?: ClipInput["typeTag"]) {
   const grad = g.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0, "#1a9ff0");
   grad.addColorStop(1, "#7fd0fb");
@@ -143,6 +153,26 @@ function drawEnd(g: CanvasRenderingContext2D, art: HTMLImageElement | null, site
     g.drawImage(art, 0, H - art.height * s, W, art.height * s);
   }
   pill(g, "Oki", W / 2, 90, 64, CREAM, "#ff6a0a", "center");
+  if (typeTag) {
+    // Финальный кадр с типом: тип — повод спросить друга «а ты кто?».
+    g.fillStyle = CREAM;
+    roundRect(g, 60, 230, W - 120, 300, 50);
+    g.fill();
+    g.fillStyle = INK;
+    g.textAlign = "center";
+    g.textBaseline = "top";
+    const line = `Я — ${typeTag.name}`;
+    fitFont(g, line, 900, 58, W - 180);
+    g.fillText(line, W / 2, 262);
+    pill(g, typeTag.code, W / 2, 342, 44, "#ff6a0a", "#fff", "center");
+    g.fillStyle = INK;
+    g.textAlign = "center";
+    g.textBaseline = "top";
+    fitFont(g, "А ты кто? Услышь своего двойника", 800, 34, W - 180);
+    g.fillText("А ты кто? Услышь своего двойника", W / 2, 448);
+    pill(g, site, W / 2, 560, 36, CREAM, INK, "center");
+    return;
+  }
   g.fillStyle = CREAM;
   roundRect(g, 60, 250, W - 120, 220, 50);
   g.fill();
@@ -250,7 +280,7 @@ export async function composeClip(input: ClipInput): Promise<ClipResult> {
   const endStart = performance.now();
   await new Promise<void>((resolve) => {
     const tick = () => {
-      drawEnd(g, art, input.siteUrl);
+      drawEnd(g, art, input.siteUrl, input.typeTag);
       progress();
       if (performance.now() - endStart > 2500) resolve();
       else requestAnimationFrame(tick);

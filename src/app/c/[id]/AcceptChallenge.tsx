@@ -1,13 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { TypePlate } from "@/components/type/TypeCard";
 import { Btn, Card, Icon, Screen } from "@/components/ui";
+import { track } from "@/lib/client/track";
+import { isTypeCode, SPEAKING_TYPE_ON } from "@/lib/speakingTypes";
 import { flow } from "@/lib/client/store";
 import type { Challenge } from "@/lib/types";
 
 export function AcceptChallenge({ challenge }: { challenge: Challenge }) {
   const router = useRouter();
+  const type = SPEAKING_TYPE_ON && isTypeCode(challenge.speakingType) ? challenge.speakingType : undefined;
   const accept = () => {
+    track("challenge_accepted", { inviterCode: type });
     flow.resetResults({ mode: "live", challenge, phraseId: challenge.phraseId });
     router.push("/start");
   };
@@ -31,11 +36,17 @@ export function AcceptChallenge({ challenge }: { challenge: Challenge }) {
             <p className="text-[19px] font-extrabold">{challenge.accentDna.regions.map((r) => `${r.name} ${r.pct}%`).join(" · ")}</p>
           </div>
         )}
+        {type && (
+          <div className="mt-2">
+            <TypePlate code={type} caption={`Speaking Type: ${challenge.name}`} />
+          </div>
+        )}
         <p className="mt-2 text-center text-[14px] font-semibold text-ink-soft">Развлекательная оценка</p>
       </Card>
       <p className="title-shadow text-center text-[21px] font-extrabold leading-snug text-white">
-        Прочитай ту же фразу
-        <br />и сравни результат.
+        {type ? "Прочитай ту же фразу," : "Прочитай ту же фразу"}
+        <br />
+        {type ? "узнай свой тип и сравни." : "и сравни результат."}
       </p>
       <Btn onClick={accept}>Принять вызов</Btn>
     </Screen>

@@ -2,12 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TypeCard } from "@/components/type/TypeCard";
 import { Btn, Card, Icon, MockBadge, Pill, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { firstSentenceRange } from "@/lib/analysis";
 import { composeClip } from "@/lib/client/clip";
 import { createChallenge } from "@/lib/client/pipeline";
+import { revealFourth } from "@/lib/client/speakingType";
+import { track } from "@/lib/client/track";
 import { flow, useFlow } from "@/lib/client/store";
 import { PHRASES } from "@/lib/phrases";
+import { codeLabel, TYPES, typeTitle } from "@/lib/speakingTypes";
 import { DevDemoExport } from "./DevDemoExport";
 
 const OKI_URL = "https://okilang.app/ru";
@@ -18,6 +22,8 @@ export default function SharePage() {
   const recording = useFlow((s) => s.recording);
   const clip = useFlow((s) => s.clip);
   const twin = useFlow((s) => s.twin);
+  const speakingType = useFlow((s) => s.speakingType);
+  const dna = useFlow((s) => s.dna.data);
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
   const started = useRef(false);
@@ -25,6 +31,11 @@ export default function SharePage() {
   useEffect(() => {
     if (!recording || twin.status !== "done") router.replace("/");
   }, [recording, twin.status, router]);
+
+  // Четвёртая буква типа открывается здесь — после коуча или вместо него. До сборки ролика: тип попадает в финальный кадр.
+  useEffect(() => {
+    revealFourth();
+  }, []);
 
   useEffect(() => {
     const s = flow.get();
@@ -35,6 +46,7 @@ export default function SharePage() {
     const twinWords = s.twin.data.words;
     const twinRange = twinWords?.length ? (firstSentenceRange(twinWords) ?? undefined) : undefined;
     const subtitle = PHRASES[s.phraseId].text.split(/(?<=[.!?])\s/)[0];
+    const code = s.speakingType?.code;
     composeClip({
       origUrl: s.recording.url,
       origRange: [origRange[0], Math.min(origRange[1], s.recording.duration)],
@@ -44,6 +56,7 @@ export default function SharePage() {
       subtitle,
       mirror: s.mode !== "demo",
       siteUrl: window.location.host,
+      typeTag: code && TYPES[code] ? { code, name: TYPES[code].name } : undefined,
       onProgress: setProgress,
     })
       .then((c) => flow.set({ clip: c }))
@@ -115,6 +128,15 @@ export default function SharePage() {
         </a>
       )}
 
+      {speakingType && (
+        <>
+          <TypeCard type={speakingType} dna={dna} />
+          <Btn variant="soft" size="md" onClick={() => void shareType(speakingType.code)} icon={<Icon name="share" className="size-6" />}>
+            Поделиться типом
+          </Btn>
+        </>
+      )}
+
       <ChallengeBox />
 
       <Card className="px-6 py-4">
@@ -128,6 +150,19 @@ export default function SharePage() {
       {process.env.NODE_ENV === "development" && mode === "live" && <DevDemoExport />}
     </Screen>
   );
+}
+
+async function shareType(code: string) {
+  const text = `Мой Speaking Type — ${typeTitle(code)} (${codeLabel(code)}). А ты кто?`;
+  const url = window.location.origin;
+  const canShare = typeof navigator.share === "function";
+  track("type_shared", { code, channel: canShare ? "share" : "copy" });
+  try {
+    if (canShare) await navigator.share({ title: "Oki Fluent Twin", text, url });
+    else await navigator.clipboard.writeText(`${text} ${url}`);
+  } catch {
+    /* закрыли меню */
+  }
 }
 
 function ChallengeBox() {

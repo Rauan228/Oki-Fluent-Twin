@@ -3,6 +3,7 @@ import { isPhraseId } from "@/lib/phrases";
 import { jsonError } from "@/lib/server/http";
 import { clientIp, allowRequest } from "@/lib/server/sessions";
 import { saveChallenge } from "@/lib/server/challenges";
+import { isTypeCode } from "@/lib/speakingTypes";
 import type { AccentDna, Challenge } from "@/lib/types";
 
 const ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     hardPhoneme: String(b.hardPhoneme ?? "").slice(0, 4),
     accentDna: dna?.regions ? { regions: dna.regions.slice(0, 3), enemy: String(dna.enemy).slice(0, 8), joke: String(dna.joke).slice(0, 60) } : undefined,
     preview,
+    speakingType: isTypeCode(b.speakingType) ? b.speakingType : undefined,
     createdAt: Date.now(),
   };
   const id = await saveChallenge(challenge);
