@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   } catch (e) {
     console.error("assess", e);
     const noSpeech = e instanceof NoSpeechError || (e instanceof AzureError && /NoMatch|InitialSilence/.test(e.message));
-    const msg = noSpeech ? "no-speech" : "assess-failed";
-    return jsonError(502, msg);
+    // «Нет речи» — ответ про запись, а не сбой: 422, чтобы 5xx в мониторинге значили поломку.
+    return noSpeech ? jsonError(422, "no-speech") : jsonError(502, "assess-failed");
   }
 }
