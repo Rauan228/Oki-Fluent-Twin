@@ -2,7 +2,8 @@
 
 Как build_cat.py: слои иллюстрации на рельефе под ортокамерой (на покое кадр = рисунок), всё без света.
 Слои (plates_lab.py): фон, тело, голова (кивает), телефон с лапой (покачивается).
-Два 3D-рта (mouth.py) с одинаковыми шейп-кеями: у большого кота и у маленького на экране телефона.
+3D-рот (mouth.py) у кота; экран телефона пустой — его заполняет compose_lab.py зеркальным кадром «фронталки».
+Контур экрана хранится в phone_root: render_cat.py проецирует его в каждом кадре.
 Запуск: blender -b --factory-startup -P scripts/cat3d/build_lab.py -- <lab-rec.png> <out.blend> <папка-для-слоёв>
 """
 
@@ -50,7 +51,7 @@ def hole(center, scale=1.0):
 
 
 head_alpha = np.where(hole(P.MOUTH), 0.0, L["head_alpha"])
-phone_alpha = np.where(hole(P.MOUTH_SMALL_AT, P.SMALL_SCALE), 0.0, L["phone_alpha"])
+phone_alpha = L["phone_alpha"]
 
 
 def image(name, rgb, colorspace="sRGB"):
@@ -272,12 +273,11 @@ def surf_big(x, z):
 
 make_mouth("mouth", surf_big, Matrix.Translation((mwx, 0, dz)), mat_texture("muzzle", IMG_HEAD), head_root, HEAD_INV)
 
-# Маленький — на экране телефона: тот же рот, в масштабе и с наклоном телефона.
-sx, sz = P.to_world(*P.MOUTH_SMALL_AT)
-k = P.SMALL_SCALE
-rot = Matrix.Rotation(math.radians(P.SMALL_TILT), 4, "Y")
-small = Matrix.Translation((sx, -0.903, sz)) @ rot @ Matrix.Scale(k, 4) @ Matrix.Translation((0, 0, -M.ZC))
-make_mouth("mouth_small", lambda x, z: 0.0, small, mat_texture("muzzle_small", IMG_PHONE), phone_root, PHONE_INV)
+# Экран телефона (в мире, на покое) — для проекции в каждом кадре.
+phone_root["screen"] = [[*P.to_world(x, y)] for x, y in P.SCREEN]
+phone_root["quad"] = [[*P.to_world(x, y)] for x, y in P.SCREEN_QUAD]
+phone_root["plane_y"] = -0.9
+phone_root["rest_inv"] = [v for row in PHONE_INV for v in row]
 
 # --- Камера и рендер ---
 

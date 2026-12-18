@@ -13,7 +13,7 @@ import sys
 
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1 :]
 scene = bpy.context.scene
@@ -124,6 +124,26 @@ scene.render.fps = timeline.get("fps", 24)
 scene.frame_start, scene.frame_end = 0, len(frames) - 1
 for n, fr in enumerate(frames):
     apply(fr, n)
+
+if phone_root and "screen" in phone_root:
+    # Сцена лендинга: где в кадре экран телефона (контур и четыре угла) — для compose_lab.py.
+    rest_inv = Matrix([phone_root["rest_inv"][i * 4 : i * 4 + 4] for i in range(4)])
+    py_ = phone_root["plane_y"]
+    shots = []
+    for n in range(len(frames)):
+        scene.frame_set(n)
+        m = phone_root.matrix_world @ rest_inv
+
+        def pix(pts):
+            out = []
+            for x, z in pts:
+                p = world_to_camera_view(scene, cam, m @ Vector((x, py_, z)))
+                out.append([round(p.x * scene.render.resolution_x, 2), round((1 - p.y) * scene.render.resolution_y, 2)])
+            return out
+
+        shots.append({"screen": pix(phone_root["screen"]), "quad": pix(phone_root["quad"])})
+    json.dump(shots, open(os.path.join(out, "screen.json"), "w"))
+    print("screen", len(shots))
 
 if lips_out:
     data = []

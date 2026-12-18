@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Ролик для лендинга, вкладка «Запись» (MotionLab): Oki снимает себя на телефон и говорит фразу.
 
-Иллюстрация public/img/landing/lab-rec.webp → 2.5D-сцена (scripts/cat3d/build_lab.py): у большого кота и у маленького
-на экране телефона один и тот же 3D-рот, губы двигаются синхронно по таймингам двойника из демо-набора
-(scripts/cat3d/timings.json — чистый /w/ трубочкой читается лучше). Голова слегка кивает, телефон покачивается.
+Иллюстрация public/img/landing/lab-rec.webp → 2.5D-сцена (scripts/cat3d/build_lab.py) с 3D-ртом, губы идут по таймингам
+двойника из демо-набора (scripts/cat3d/timings.json — чистый /w/ трубочкой читается лучше). Голова слегка кивает,
+телефон покачивается. На экране телефона — «фронталка»: тот же кот из того же кадра, зеркально (scripts/cat3d/compose_lab.py).
 Петля 6,5 с без шва: на краях покой, все колебания укладываются в петлю целое число раз. Без звука.
 
 Запуск из корня репозитория (нужны blender и ffmpeg в PATH):
@@ -74,9 +74,12 @@ run(["ffmpeg", "-v", "error", "-y", "-i", OUT / "lab-rec.webp", src])
 blend = work / "lab.blend"
 run(["blender", "-b", "--factory-startup", "-P", CAT3D / "build_lab.py", "--", src, blend, work / "plates"])
 shutil.rmtree(work / "frames", ignore_errors=True)
+shutil.rmtree(work / "composed", ignore_errors=True)
 run(["blender", "-b", blend, "-P", CAT3D / "render_cat.py", "--", work / "lab.json", work / "frames"])
 
-seq = work / "frames" / "f%04d.png"
+run(["blender", "-b", "--factory-startup", "-P", CAT3D / "compose_lab.py", "--", work / "frames", work / "composed"])
+
+seq = work / "composed" / "f%04d.png"
 mp4, webm, poster = OUT / "lab-rec.mp4", OUT / "lab-rec.webm", OUT / "lab-rec-poster.webp"
 run(["ffmpeg", "-v", "error", "-y", "-framerate", FPS, "-i", seq, "-an", "-c:v", "libx264", "-preset", "veryslow", "-crf", "27",
      "-tune", "animation", "-pix_fmt", "yuv420p", "-movflags", "+faststart", mp4])
@@ -88,7 +91,7 @@ if tmp_webm.stat().st_size < 0.8 * mp4.stat().st_size:
     shutil.copy(tmp_webm, webm)
 elif webm.exists():
     webm.unlink()
-run(["ffmpeg", "-v", "error", "-y", "-i", work / "frames" / "f0000.png", "-c:v", "libwebp", "-quality", "78", poster])
+run(["ffmpeg", "-v", "error", "-y", "-i", work / "composed" / "f0000.png", "-c:v", "libwebp", "-quality", "78", poster])
 
 for f in (mp4, webm, poster):
     if f.exists():
