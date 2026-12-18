@@ -10,6 +10,7 @@ type Tab = "rec" | "scan" | "coach";
 const ORDER: Tab[] = ["rec", "scan", "coach"];
 const TABS: Record<Tab, string> = { rec: "Запись", scan: "Разбор", coach: "Тренировка" };
 const AUTO_MS = 4500;
+const REC_MS = 7000;
 // Близость к двойнику на тренировке: иллюстрация, от первой попытки к третьей.
 const CLOSE_FROM = 58;
 const CLOSE_TO = 81;
@@ -20,6 +21,15 @@ const BARS = Array.from({ length: 44 }, (_, i) => {
   if (edge < 4) return 0.12;
   return 0.25 + 0.75 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.55));
 });
+
+// «Запись»: ролик из scripts/make-lab-rec.py (петля 6,5 с, без звука) и тайминги слов из него же —
+// губы кота и кота на экране телефона идут по ним.
+const REC_LOOP = 6.5;
+const REC_WORDS: [string, number, number][] = [
+  ["Wow,", 0.369, 0.736], ["what", 0.793, 1.07], ["a", 1.137, 1.183], ["wonderful", 1.273, 1.837], ["view.", 1.904, 2.204],
+  ["We", 3.562, 3.735], ["were", 3.79, 4.137], ["very", 4.564, 4.859], ["well.", 4.914, 5.255],
+];
+const REC_SECOND = 5; // первое слово второго предложения
 
 // Демо-набор (тот же, что у «Посмотреть на примере»): контур губ по кадрам и слова с оценками.
 // Грузим, только когда открыт «Разбор».
@@ -64,10 +74,6 @@ export function MotionLab() {
   const [seen, setSeen] = useState<Record<Tab, boolean>>({ rec: true, scan: false, coach: false });
   const [touched, setTouched] = useState(false);
   const [round, setRound] = useState(0);
-  const tabRef = useRef(tab);
-  useEffect(() => {
-    tabRef.current = tab;
-  }, [tab]);
 
   const select = (t: Tab) => {
     setTab(t);
@@ -76,16 +82,45 @@ export function MotionLab() {
   };
 
   // Пока блок на экране и вкладки не трогали — листаем сами. После первого нажатия — только вручную.
+  // «Запись» держим, пока кот не договорит фразу (петля 6,5 с), остальные вкладки — AUTO_MS.
   useEffect(() => {
     if (!inView || touched || reduce || !shown) return;
-    const id = setInterval(() => {
-      const next = ORDER[(ORDER.indexOf(tabRef.current) + 1) % ORDER.length];
+    const id = setTimeout(() => {
+      const next = ORDER[(ORDER.indexOf(tab) + 1) % ORDER.length];
       setTab(next);
       setRound((r) => r + 1);
       setSeen((s) => (s[next] ? s : { ...s, [next]: true }));
-    }, AUTO_MS);
-    return () => clearInterval(id);
-  }, [inView, touched, reduce, shown]);
+    }, tab === ORDER[0] ? REC_MS : AUTO_MS);
+    return () => clearTimeout(id);
+  }, [inView, touched, reduce, shown, tab, round]);
+
+  // «Запись»: ролик грузится, когда блок рядом, и играет, только пока вкладка открыта; время ведёт таймер и субтитры.
+  const recVideo = useRef<HTMLVideoElement>(null);
+  const [recT, setRecT] = useState(0);
+  const recReady = shown || inView;
+  const recOn = tab === "rec" && inView && !reduce && recReady;
+  useEffect(() => {
+    const v = recVideo.current;
+    if (!v) return;
+    if (!recOn) {
+      v.pause();
+      return;
+    }
+    v.currentTime = 0;
+    void v.play().catch(() => {});
+    let raf = 0;
+    let last = -1;
+    const tick = () => {
+      if (Math.abs(v.currentTime - last) > 0.04) {
+        last = v.currentTime;
+        setRecT(v.currentTime);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [recOn, round]);
+  const recTalking = !reduce && REC_WORDS.some(([, a, b]) => recT >= a - 0.05 && recT <= b + 0.05);
 
   // «Разбор»: время ролика ведёт контур губ, слова и подсказку.
   const scanVideo = useRef<HTMLVideoElement>(null);
@@ -135,13 +170,16 @@ export function MotionLab() {
           <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] border-[3px] border-ink/85 bg-[#53dab3] [container-type:inline-size] lg:rounded-[clamp(24px,2.4vw,40px)]">
             {/* 1. Запись: Oki снимает себя на телефон. */}
             <Layer on={tab === "rec"}>
-              <div className="ld-sway absolute inset-0">
-                <img src="/img/landing/lab-rec.webp" alt="Кот Oki держит телефон на вытянутой лапе и снимает себя" width={960} height={720} loading="lazy" decoding="async" className="size-full object-cover" />
-                <span className="absolute left-[75.5%] top-[26.4%] flex -rotate-[4deg] items-center gap-[0.7cqw] rounded-full bg-ink/75 px-[1.2cqw] py-[0.4cqw] text-[max(9px,1.9cqw)] font-extrabold tabular-nums text-white">
-                  <span className="ld-rec-dot size-[max(6px,1.3cqw)] rounded-full bg-[#ff4d4d]" />
-                  REC <RecTimer run={tab === "rec" && inView && !reduce} key={tab === "rec" ? round : -1} />
-                </span>
-              </div>
+              {reduce || !recReady ? (
+                <img src="/img/landing/lab-rec-poster.webp" alt="Кот Oki держит телефон на вытянутой лапе и снимает себя" width={960} height={720} loading="lazy" decoding="async" className="size-full object-cover" />
+              ) : (
+                <video ref={recVideo} src="/img/landing/lab-rec.mp4" poster="/img/landing/lab-rec-poster.webp" aria-label="Кот Oki снимает себя на телефон и говорит фразу" muted loop playsInline preload="auto" className="size-full object-cover" />
+              )}
+              <span className="absolute left-[75.5%] top-[26.4%] flex -rotate-[4deg] items-center gap-[0.7cqw] rounded-full bg-ink/75 px-[1.2cqw] py-[0.4cqw] text-[max(9px,1.9cqw)] font-extrabold tabular-nums text-white">
+                <span className="ld-rec-dot size-[max(6px,1.3cqw)] rounded-full bg-[#ff4d4d]" />
+                REC <span>00:{String(reduce ? 6 : Math.min(6, Math.floor(recT))).padStart(2, "0")}</span>
+              </span>
+              <RecWords t={reduce ? REC_LOOP : recT} all={reduce} />
             </Layer>
 
             {/* 2. Разбор: тот же Oki в ролике, поверх — контур губ и подсказка. */}
@@ -185,8 +223,13 @@ export function MotionLab() {
                   <Icon name="mic" className="size-7 lg:size-[2.2vw]" />
                 </span>
                 <div aria-hidden className="flex h-[44px] flex-1 items-center justify-between gap-[2px] lg:h-[clamp(44px,4vw,72px)]">
+                  {/* Волна живёт, пока кот говорит, и затихает в паузах. */}
                   {BARS.map((h, i) => (
-                    <span key={i} className={`w-[3px] rounded-full bg-ink lg:w-[clamp(3px,0.3vw,5px)] ${h > 0.15 ? "ld-bar-live" : ""}`} style={{ height: `${Math.max(12, h * 100)}%`, animationDelay: `${(i % 7) * -0.13}s` }} />
+                    <span
+                      key={i}
+                      className={`w-[3px] rounded-full bg-ink transition-transform duration-150 lg:w-[clamp(3px,0.3vw,5px)] ${h > 0.15 && (recTalking || reduce) ? "ld-bar-live" : ""}`}
+                      style={{ height: `${Math.max(12, h * 100)}%`, animationDelay: `${(i % 7) * -0.13}s`, transform: recTalking || reduce || h <= 0.15 ? undefined : "scaleY(0.3)" }}
+                    />
                   ))}
                 </div>
               </>
@@ -312,15 +355,26 @@ function LipsOverlay({ video, demo, t, bad }: { video: RefObject<HTMLVideoElemen
   );
 }
 
-/** Таймер записи: идёт до 15 секунд и начинается заново. */
-function RecTimer({ run }: { run: boolean }) {
-  const [sec, setSec] = useState(run ? 0 : 7);
-  useEffect(() => {
-    if (!run) return;
-    const id = setInterval(() => setSec((s) => (s + 1) % 16), 1000);
-    return () => clearInterval(id);
-  }, [run]);
-  return <span>00:{String(sec).padStart(2, "0")}</span>;
+/** Субтитры «Записи»: слова текущего предложения появляются по одному, звучащее — оранжевым. Под reduced motion — вся фраза. */
+function RecWords({ t, all }: { t: number; all: boolean }) {
+  const second = !all && t >= REC_WORDS[REC_SECOND][1] - 0.05; // первое предложение висит до начала второго
+  const list = all ? REC_WORDS : second ? REC_WORDS.slice(REC_SECOND) : REC_WORDS.slice(0, REC_SECOND);
+  // Звучит одно слово — последнее начавшееся, пока не кончилось.
+  const last = list.findLastIndex(([, a]) => t >= a - 0.05);
+  const live = !all && last >= 0 && t <= list[last][2] + 0.12 ? last : -1;
+  return (
+    <p lang="en" className={`absolute inset-x-[6%] bottom-[4.5%] flex flex-wrap justify-center gap-x-[1.2cqw] rounded-[2.6cqw] bg-cream/95 px-[2.4cqw] py-[1.1cqw] text-[max(13px,3.4cqw)] font-black leading-tight text-ink shadow-[0_0.6cqw_0_#dccbb5] transition-opacity duration-200 ${all || last >= 0 ? "opacity-100" : "opacity-0"}`}>
+      {list.map(([w, a], i) => {
+        const said = all || t >= a - 0.05;
+        const cur = i === live;
+        return (
+          <span key={a} className={`transition-[opacity,transform,color] duration-200 ${said ? "translate-y-0 opacity-100" : "translate-y-[0.6cqw] opacity-0"} ${cur ? "text-orange" : ""}`}>
+            {w}{" "}
+          </span>
+        );
+      })}
+    </p>
+  );
 }
 
 /** Близость к двойнику растёт от первой попытки к третьей. */

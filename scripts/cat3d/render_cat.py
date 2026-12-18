@@ -1,6 +1,7 @@
 """Рендер 3D-кота по таймлайну визем + контур губ и blendshapes из геометрии каждого кадра.
 
-Таймлайн (JSON): {"fps": 24, "frames": [{"w": {"A": 0.4, ...}, "head": [rx, ry, rz], "bob": dz}, ...]}.
+Таймлайн (JSON): {"fps": 24, "frames": [{"w": {"A": 0.4, ...}, "head": [rx, ry, rz], "bob": dz, "phone": [rx, ry, rz]}, ...]}.
+Сцена лендинга (build_lab.py): веса визем получают оба рта, «phone» качает телефон.
 Запуск:
   blender -b <cat.blend> -P scripts/cat3d/render_cat.py -- timeline.json <папка-кадров> [lips.json]
   blender -b <cat.blend> -P scripts/cat3d/render_cat.py -- --stills <папка> [камера-крупно]   # все виземы по отдельности
@@ -22,6 +23,8 @@ keys = mouth.data.shape_keys.key_blocks
 NAMES = [k.name for k in keys][1:]
 head_root = bpy.data.objects["head_root"]
 base = list(head_root.get("base", head_root.location))
+mouths = [o for o in bpy.data.objects if o.name.startswith("mouth") and o.data.shape_keys]
+phone_root = bpy.data.objects.get("phone_root")
 cam = scene.camera
 REST_W = meta.get("rest_w", 0.13)  # полуширина щели на покое (mouth.BASE)
 
@@ -80,15 +83,21 @@ def project(w):
 
 def apply(fr, frame=None):
     w = fr.get("w", {})
-    for name in NAMES:
-        keys[name].value = w.get(name, 0.0)
+    for m in mouths:
+        kb = m.data.shape_keys.key_blocks
+        for name in NAMES:
+            kb[name].value = w.get(name, 0.0)
+            if frame is not None:
+                kb[name].keyframe_insert("value", frame=frame)
     head_root.rotation_euler = fr.get("head", (0, 0, 0))
     head_root.location = (base[0], base[1], base[2] + fr.get("bob", 0.0))
+    if phone_root:
+        phone_root.rotation_euler = fr.get("phone", (0, 0, 0))
     if frame is not None:
-        for name in NAMES:
-            keys[name].keyframe_insert("value", frame=frame)
         head_root.keyframe_insert("rotation_euler", frame=frame)
         head_root.keyframe_insert("location", frame=frame)
+        if phone_root:
+            phone_root.keyframe_insert("rotation_euler", frame=frame)
 
 
 if argv[0] == "--stills":
