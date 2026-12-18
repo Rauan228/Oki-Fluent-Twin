@@ -95,12 +95,14 @@ async function runTwin() {
   try {
     const data = await postForm<TwinVoice & { mock?: boolean }>("/api/twin/voice", form);
     if (data.mock) {
-      // Без ключа ElevenLabs «двойник» — исходная запись. Интерфейс помечает это как мок.
+      // Без ключа WaveSpeed «двойник» — исходная запись. Интерфейс помечает это как мок.
       const audioUrl = URL.createObjectURL(s.wav24!);
       flow.set({ twin: { status: "done", data: { audioUrl, mock: true }, mock: true }, video: { status: "skipped" } });
       return;
     }
     flow.set({ twin: { status: "done", data } });
+    // Время ответа провайдера скачет 4–60 с, а первым чаще всего жмут ES: готовим его заранее (~0,5 ¢).
+    void requestLang("es");
     const videoUrl = await upload;
     if (videoUrl && data.sourceUrl) void runLipsync(videoUrl, data.sourceUrl);
     else flow.set({ video: { status: "skipped" } });
