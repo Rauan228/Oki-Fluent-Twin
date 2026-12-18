@@ -77,6 +77,34 @@ export async function transcribeWords(audio: AudioPart, prompt: string): Promise
   return data.words ?? [];
 }
 
+/** Голосовой ответ опроса (src/app/api/type/answer): текст, слова с таймингами и «нет речи» по сегментам whisper. */
+export async function transcribeAnswer(audio: AudioPart, prompt: string): Promise<{ text: string; words: { word: string; start: number; end: number }[]; noSpeech: number }> {
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(audio.data)], { type: audio.mime }), "answer.wav");
+  form.append("model", "whisper-1");
+  form.append("response_format", "verbose_json");
+  form.append("timestamp_granularities[]", "word");
+  form.append("timestamp_granularities[]", "segment");
+  form.append("language", "en");
+  form.append("prompt", prompt);
+  const res = await fetch(`${API}/audio/transcriptions`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.openaiKey}` },
+    body: form,
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`whisper ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const data = (await res.json()) as {
+    text?: string;
+    duration?: number;
+    words?: { word: string; start: number; end: number }[];
+    segments?: { no_speech_prob?: number }[];
+  };
+  logCost("whisper-1", ((data.duration ?? 0) / 60) * WHISPER_PER_MIN, { sec: data.duration, name: "type-answer" });
+  const probs = (data.segments ?? []).map((s) => s.no_speech_prob ?? 0);
+  return { text: data.text ?? "", words: data.words ?? [], noSpeech: probs.length ? Math.min(...probs) : 0 };
+}
+
 /**
  * Привязывает распознанные слова к словам эталона. Распознаватель «исправляет» акцент и иногда
  * пропускает слова — пропуски делят соседний промежуток поровну.

@@ -28,6 +28,8 @@ export const env = {
   dailyTwins: Number(process.env.DAILY_TWIN_LIMIT || 60),
   dailyAssess: Number(process.env.DAILY_ASSESS_LIMIT || 400),
   dailyLipsync: Number(process.env.DAILY_LIPSYNC_LIMIT || 15),
+  // Голосовые ответы опроса Speaking Type: только whisper-1, ~0,05 ¢ за ответ.
+  dailyTypeAnswers: Number(process.env.DAILY_TYPE_ANSWER_LIMIT || 2000),
 };
 
 export function integrations(): Integrations {
