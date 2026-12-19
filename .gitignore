@@ -49,3 +49,6 @@ next-env.d.ts
 
 # python
 __pycache__/
+
+# база вызовов (SQLite, OKI_DB_PATH)
+/data/

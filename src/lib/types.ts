@@ -131,9 +131,23 @@ export interface Challenge {
   phraseId: PhraseId;
   hardPhoneme: string;
   accentDna?: AccentDna;
-  preview?: string;
   /** Код Speaking Type автора: «FMB» или «FMBH». Нет — ссылка старая или тип выключен. */
   speakingType?: string;
+  /** Создан из «Посмотреть на примере»: балл — кота Oki, а не автора. */
+  demo?: boolean;
+  createdAt: number;
+}
+
+/** Результат друга, принявшего вызов. Хранится вместе с вызовом (30 дней); кроме имени — ничего личного. */
+export interface ChallengeResult {
+  id: string;
+  /** Пусто — друг не назвался, интерфейс подпишет «Друг». */
+  name: string;
+  score: number;
+  hardPhoneme: string;
+  speakingType?: string;
+  /** Пройдено на примере (только для вызовов из примера). */
+  demo?: boolean;
   createdAt: number;
 }
 
