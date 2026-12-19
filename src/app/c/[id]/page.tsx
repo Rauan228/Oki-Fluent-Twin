@@ -19,8 +19,8 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/c/[
   if (!c) return { title: `${t.challenge.missingTitle} — Oki Fluent Twin`, robots: { index: false } };
   const title = t.meta.challengeTitle(c.name);
   const description = t.meta.challengeDescription(c.score);
-  // Картинка нужного языка из opengraph-image.tsx (generateImageMetadata: ru/en/kk). Абсолютный адрес — от metadataBase.
-  const image = { url: `/c/${encodeURIComponent(id)}/opengraph-image/${lang}`, width: 1200, height: 630, alt: title, type: "image/png" };
+  // Картинка нужного языка — og/[lang]/route.tsx. Абсолютный адрес — от metadataBase.
+  const image = { url: `/c/${encodeURIComponent(id)}/og/${lang}`, width: 1200, height: 630, alt: title, type: "image/png" };
   return {
     title,
     description,

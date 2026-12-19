@@ -1,20 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { dict, isLang, LANGS, type Lang } from "@/lib/i18n";
+import { connection } from "next/server";
+import { dict, isLang, type Lang } from "@/lib/i18n";
 import { loadChallenge } from "@/lib/server/challenges";
 import { codeLabel, isTypeCode, SPEAKING_TYPE_ON, typeTitle } from "@/lib/speakingTypes";
 
 // Превью ссылки-вызова для Telegram/WhatsApp (ТЗ §5.7 S-5): кот типа автора, «Арман бросает вызов», балл, «Сможешь лучше?».
-// По картинке на язык: /c/<id>/opengraph-image/<ru|en|kk>; нужную выбирает generateMetadata страницы.
+// По картинке на язык: /c/<id>/og/<ru|en|kk>; нужную выбирает generateMetadata страницы.
+// Обычный обработчик, а не opengraph-image: с cacheComponents та конвенция пререндерится и не может читать вызов на лету.
 // Рисуется на Vercel; вызов берётся у API, шрифт и коты — из src/assets (satori не читает WebP, поэтому PNG-копии).
 
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
-
-export function generateImageMetadata() {
-  return LANGS.map((id) => ({ id, size, contentType, alt: "Oki Fluent Twin" }));
-}
+const size = { width: 1200, height: 630 };
 
 const ASSETS = join(process.cwd(), "src", "assets");
 const font = (file: string) => readFile(join(ASSETS, "fonts", file));
@@ -33,8 +30,10 @@ async function catPng(code: string | undefined): Promise<string> {
   return `data:image/png;base64,${buf.toString("base64")}`;
 }
 
-export default async function Image({ params, id }: { params: Promise<{ id: string }>; id: Promise<string> }) {
-  const [{ id: challengeId }, langId] = await Promise.all([params, id]);
+export async function GET(_req: Request, ctx: RouteContext<"/c/[id]/og/[lang]">) {
+  // Вызов читается из базы/API на каждый запрос: с cacheComponents без этого маршрут считается статичным и падает.
+  await connection();
+  const { id: challengeId, lang: langId } = await ctx.params;
   const lang: Lang = isLang(langId) ? langId : "ru";
   const t = dict(lang);
   const [black, extra, c] = await Promise.all([font("Nunito-Black.ttf"), font("Nunito-ExtraBold.ttf"), loadChallenge(challengeId)]);
