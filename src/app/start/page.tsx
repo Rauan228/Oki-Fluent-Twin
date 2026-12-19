@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Btn, Card, Icon, Screen, Spinner } from "@/components/ui";
+import { Btn, Card, Icon, Pill, Screen, Spinner } from "@/components/ui";
 import { loadTracker, preloadTracker, requestStream } from "@/lib/client/camera";
 import { useT } from "@/lib/client/lang";
 import { loadIntegrations } from "@/lib/client/pipeline";
@@ -40,7 +40,7 @@ export default function ConsentPage() {
   };
 
   return (
-    <Screen back="/" title={t.start.title}>
+    <Screen back={challenge ? `/c/${challenge.id}` : "/"} title={t.start.title} badge={challenge ? <Pill>⚔️ {t.challenge.fromFriend(challenge.name)}</Pill> : undefined}>
       <img src="/img/cat-camera.webp" alt="" className="mx-auto -mb-8 w-[78%] max-w-[330px]" />
       <Card className="relative">
         <label className="flex cursor-pointer gap-4 px-5 py-5">

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Nunito } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { CHALLENGE_ROLE_BOOT } from "@/lib/challengeLocal";
 import { dict, LANG_BOOT } from "@/lib/i18n";
 import { serverLang } from "@/lib/i18n/server";
 import "./globals.css";
@@ -14,19 +16,29 @@ const nunito = Nunito({
   style: ["normal", "italic"],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+const envSiteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined);
+
+/** Абсолютные og:image: адрес из env (Vercel), иначе хост запроса (VPS за nginx, локально). */
+async function siteUrl(): Promise<string> {
+  if (envSiteUrl) return envSiteUrl;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host || !/^[\w.-]+(:\d+)?$/.test(host)) return "http://localhost:3000";
+  const proto = h.get("x-forwarded-proto") === "https" || !/^(localhost|127\.)/.test(host) ? "https" : "http";
+  return `${proto}://${host}`;
+}
 
 // Описание — на языке посетителя (cookie → Accept-Language), заголовок — бренд.
 export async function generateMetadata(): Promise<Metadata> {
   const t = dict(await serverLang());
   return {
-    metadataBase: new URL(siteUrl),
+    metadataBase: new URL(await siteUrl()),
     title: "Oki Fluent Twin",
     description: t.meta.description,
     openGraph: {
       title: "Oki Fluent Twin — Hear yourself fluent.",
       description: t.meta.ogDescription,
-      images: ["/img/tile-twin.webp"],
+      images: ["/img/endcard.webp"],
     },
   };
 }
@@ -50,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ru" className={`${nunito.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: LANG_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: CHALLENGE_ROLE_BOOT }} />
       </head>
       <body className="min-h-full font-sans">
         {children}

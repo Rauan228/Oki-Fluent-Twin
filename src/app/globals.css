@@ -44,6 +44,12 @@ html[data-lang-gate="kk"] [data-ui-lang]:not([data-ui-lang="kk"]) {
   visibility: hidden;
 }
 
+/* /c/[id]: автор или уже прошедший вызов не должен видеть «Принять вызов» из серверного HTML до гидратации
+   (roleBootScript в src/lib/client/challenges.ts ставит data-ch-role и снимает его через 4 с). */
+html[data-ch-role] [data-ch-accept] {
+  visibility: hidden;
+}
+
 .btn-primary {
   background: linear-gradient(180deg, var(--color-orange-2) 0%, var(--color-orange) 55%, #f45700 100%);
   box-shadow:

@@ -7,6 +7,7 @@ import { TypeQuiz, useQuizPending } from "@/components/type/TypeQuiz";
 import { Btn, Card, Icon, MockBadge, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { PlayButton, VideoStage, type VideoStageHandle } from "@/components/VideoStage";
 import { rich, useLang } from "@/lib/client/lang";
+import { recordChallengeResult } from "@/lib/client/challenges";
 import { useFlow } from "@/lib/client/store";
 import { hintFor, phonemeLabel, wordTone } from "@/lib/analysis";
 import { dict, localizeDna } from "@/lib/i18n";
@@ -35,6 +36,12 @@ export default function AnalysisPage() {
   const [playing, setPlaying] = useState(false);
   const [slow, setSlow] = useState(false);
   const [t, setT] = useState(0);
+
+  // Принят вызов: результат уходит автору сразу после разбора (и уточняется, когда откроется тип).
+  const typeCode = speakingType?.code;
+  useEffect(() => {
+    if (challenge && assess.status === "done") void recordChallengeResult();
+  }, [challenge, assess.status, typeCode]);
 
   useEffect(() => {
     if (!recording) router.replace("/");
@@ -101,6 +108,18 @@ export default function AnalysisPage() {
         </p>
       </div>
 
+      {challenge && (
+        <div className="card pop flex items-center gap-3 px-4 py-3" data-testid="challenge-strip">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[14px] font-black text-ink-soft">⚔️ {tr.challenge.fromFriend(challenge.name)}</p>
+            <p className="text-[19px] font-black leading-tight">{tr.challenge.versus(challenge.score, assess.data.overall.pron)}</p>
+          </div>
+          <button onClick={() => router.push(`/c/${challenge.id}`)} className="btn-primary h-12 shrink-0 rounded-full px-4 text-[16px] font-extrabold">
+            {tr.result.compare}
+          </button>
+        </div>
+      )}
+
       {findings.map((f) => (
         <button key={f.phoneme} onClick={() => focus(f)} className="card pop flex items-center gap-3 px-5 py-4 text-left">
           <div className="flex-1">
@@ -157,11 +176,6 @@ export default function AnalysisPage() {
         ) : (
           <Btn disabled icon={<Spinner className="size-7" />}>
             {tr.analysis.twinPending}
-          </Btn>
-        )}
-        {challenge && (
-          <Btn variant="soft" size="md" onClick={() => router.push(`/c/${challenge.id}/result`)}>
-            {tr.analysis.compareWith(challenge.name)}
           </Btn>
         )}
       </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { LangSwitch } from "@/components/LangSwitch";
 import { highlightWord, PHRASES } from "@/lib/phrases";
 import type { PhraseId } from "@/lib/types";
@@ -93,8 +93,12 @@ export function LinkBtn({ href, variant = "soft", size = "md", icon, children, c
   );
 }
 
-export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`card ${className}`}>{children}</div>;
+export function Card({ className = "", children, ...rest }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
+  return (
+    <div {...rest} className={`card ${className}`}>
+      {children}
+    </div>
+  );
 }
 
 export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {

@@ -2,7 +2,6 @@
 
 import { buildFindings } from "../analysis";
 import type { AccentDna, Assessment, Integrations, TwinLang, TwinVoice } from "../types";
-import { SPEAKING_TYPE_ON } from "../speakingTypes";
 import { getLang } from "./lang";
 import { recomputeType } from "./speakingType";
 import { flow } from "./store";
@@ -216,22 +215,6 @@ export async function assessAttempt(wav: Blob, word: string, attempt: number): P
   form.append("word", word);
   form.append("attempt", String(attempt));
   return postForm<Assessment>("/api/coach/attempt", form);
-}
-
-export async function createChallenge(name: string, preview?: string): Promise<string> {
-  const s = flow.get();
-  const main = s.findings[0];
-  const { id } = await postJson<{ id: string }>("/api/challenge", {
-    name,
-    score: s.assess.data?.overall.pron ?? 0,
-    phraseId: s.phraseId,
-    hardPhoneme: main?.phoneme ?? "",
-    accentDna: s.dna.data,
-    preview,
-    speakingType: SPEAKING_TYPE_ON ? s.speakingType?.code : undefined,
-  });
-  // ?lang= — подсказка языка автора; сохранённый выбор друга важнее (LANG_BOOT).
-  return `${window.location.origin}/c/${id}?lang=${getLang()}`;
 }
 
 export const DEMO_BASE = "/demo/";

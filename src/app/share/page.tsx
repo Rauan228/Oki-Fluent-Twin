@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChallengeCreator } from "@/components/challenge/ChallengeCreator";
 import { TypeCard } from "@/components/type/TypeCard";
 import { Btn, Card, Icon, MockBadge, Pill, Screen, Spinner, DemoBadge } from "@/components/ui";
 import { firstSentenceRange } from "@/lib/analysis";
 import { composeClip } from "@/lib/client/clip";
-import { createChallenge } from "@/lib/client/pipeline";
+import { cardFromFlow } from "@/lib/client/challenges";
 import { revealFourth } from "@/lib/client/speakingType";
-import { getLang, useLang, useT } from "@/lib/client/lang";
+import { getLang, useLang } from "@/lib/client/lang";
 import { flow, useFlow } from "@/lib/client/store";
 import { dict, localizeDna } from "@/lib/i18n";
 import { PHRASES } from "@/lib/phrases";
@@ -138,7 +139,7 @@ export default function SharePage() {
 
       {speakingType && <TypeCard type={speakingType} dna={dna} />}
 
-      <ChallengeBox />
+      <ChallengeCreator card={cardFromFlow} />
 
       <Card className="px-6 py-4">
         <p className="text-[19px] font-extrabold leading-snug">{t.share.saveTwin}</p>
@@ -150,80 +151,5 @@ export default function SharePage() {
 
       {process.env.NODE_ENV === "development" && mode === "live" && <DevDemoExport />}
     </Screen>
-  );
-}
-
-function ChallengeBox() {
-  const t = useT();
-  const poster = useFlow((s) => s.clip?.poster);
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [link, setLink] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState(false);
-
-  const create = async () => {
-    if (!name.trim()) return;
-    setBusy(true);
-    setError(false);
-    try {
-      setLink(await createChallenge(name.trim(), poster));
-    } catch {
-      setError(true);
-    }
-    setBusy(false);
-  };
-  const copy = async () => {
-    if (!link) return;
-    try {
-      if (navigator.share) await navigator.share({ title: "Oki Fluent Twin", text: t.share.challengeText(name), url: link });
-      else {
-        await navigator.clipboard.writeText(link);
-        setCopied(true);
-      }
-    } catch {
-      await navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => undefined);
-    }
-  };
-
-  if (!open)
-    return (
-      <Btn variant="soft" size="md" onClick={() => setOpen(true)} icon={<Icon name="link" className="size-6" />}>
-        {t.share.challengeOpen}
-      </Btn>
-    );
-  return (
-    <Card className="px-5 py-4">
-      {link ? (
-        <>
-          <p className="text-[17px] font-extrabold">{t.share.linkReady}</p>
-          <div className="mt-2 flex items-center gap-2 rounded-2xl bg-cream-2 px-3 py-2">
-            <span className="flex-1 truncate text-[15px] font-bold">{link}</span>
-            <button onClick={copy} className="btn-primary flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] font-extrabold">
-              <Icon name="copy" className="size-5" /> {copied ? t.share.copied : t.share.send}
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <label className="text-[17px] font-extrabold" htmlFor="ch-name">{t.share.nameLabel}</label>
-          <div className="mt-2 flex gap-2">
-            <input
-              id="ch-name"
-              value={name}
-              maxLength={24}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t.share.namePlaceholder}
-              className="h-12 flex-1 rounded-full border-2 border-line bg-white px-4 text-[17px] font-bold outline-none focus:border-orange"
-            />
-            <button onClick={create} disabled={!name.trim() || busy} className="btn-primary h-12 rounded-full px-5 text-[16px] font-extrabold">
-              {busy ? <Spinner /> : t.share.create}
-            </button>
-          </div>
-          {error && <p className="mt-2 text-[14px] font-bold text-bad">{t.share.createFailed}</p>}
-        </>
-      )}
-    </Card>
   );
 }
