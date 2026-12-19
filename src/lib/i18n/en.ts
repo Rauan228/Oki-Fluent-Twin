@@ -293,7 +293,7 @@ export const en: Dict = {
     intro:
       "There's no account. Recording starts only after you agree and allow the camera and microphone. Your voice is cloned only from your live recording and used only in this session.",
     rows: [
-      { what: "Camera video", where: "Stays in your browser. Lips are analyzed on your device (MediaPipe)", keep: "Never leaves your device" },
+      { what: "Camera video", where: "Lips are analyzed in your browser (MediaPipe). For the video twin, the recording goes to WaveSpeed, which redraws your lips to match the twin's voice", keep: "For the analysis it never leaves your device. For the video twin WaveSpeed deletes the upload itself within 7 days" },
       {
         what: "Audio of your recording and attempts",
         where: "Our server → OpenAI: pronunciation scoring and word timings. Accent DNA gets only the list of errors, no audio",
